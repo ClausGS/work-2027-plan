@@ -1,0 +1,1247 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  CalendarDays,
+  Check,
+  ChevronRight,
+  Compass,
+  Diamond,
+  Flag,
+  ListChecks,
+  Pencil,
+  Plus,
+  Search,
+  Target,
+  X,
+} from "lucide-react";
+import clsx from "clsx";
+import { usePlan } from "@/lib/store";
+import { COLOR_ORDER, OBJECTIVE_COLORS } from "@/lib/colors";
+import { krCounts, krProgress, objectiveProgress } from "@/lib/rows";
+import {
+  addDays,
+  dayDiff,
+  formatRange,
+  formatShort,
+  monthNames,
+  quarterRange,
+  todayIso,
+} from "@/lib/date";
+import type { Action, FixedDate, KeyResult, Milestone, Objective } from "@/lib/types";
+import type { AddKind } from "./Header";
+import { AutoTextarea, Progress } from "./ui";
+
+type Entry = { action: Action; objective?: Objective; kr?: KeyResult };
+type Tab = "now" | "plan" | "dates" | "okrs";
+type PlanMode = "date" | "objective";
+type Filter = "open" | "all" | "done";
+type EditTarget =
+  | { type: "objective"; objectiveId: string }
+  | { type: "keyResult"; objectiveId: string; krId: string };
+
+const FIXED_LABEL: Record<FixedDate["kind"], string> = {
+  event: "Event",
+  factory: "Factory",
+  holiday: "Holiday",
+  review: "Review",
+};
+
+function MobileSync() {
+  const sync = usePlan((state) => state.sync);
+  const label =
+    sync === "saving" ? "Saving" : sync === "error" ? "Local only" : sync === "local" ? "Local" : "Saved";
+  const color =
+    sync === "saving" ? "#A07329" : sync === "error" ? "#B0422A" : sync === "local" ? "#8A8F88" : "#5B7355";
+
+  return (
+    <span className="flex items-center gap-1.5 font-mono text-[12.5px] text-muted">
+      <span className="inline-block size-[5px] rounded-full" style={{ backgroundColor: color }} />
+      {label}
+    </span>
+  );
+}
+
+function Section({
+  title,
+  meta,
+  children,
+}: {
+  title: string;
+  meta?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className="mt-6">
+      <div className="flex items-baseline gap-2 px-4 pb-1.5">
+        <h2 className="text-[13px] font-medium tracking-[0.01em] text-muted">{title}</h2>
+        {meta ? (
+          <span className="ml-auto font-mono text-[12.5px] text-muted/70">{meta}</span>
+        ) : null}
+      </div>
+      <div className="border-t border-rule bg-sheet/40">{children}</div>
+    </section>
+  );
+}
+
+function ActionRow({
+  entry,
+  today,
+  hideKr = false,
+  onOpen,
+  onToggle,
+}: {
+  entry: Entry;
+  today: string;
+  hideKr?: boolean;
+  onOpen: () => void;
+  onToggle: () => void;
+}) {
+  const { action, objective, kr } = entry;
+  const done = action.status === "done";
+  const blocked = action.status === "blocked";
+  const overdue = !done && dayDiff(today, action.end) > 0;
+  const color = objective ? OBJECTIVE_COLORS[objective.color].base : "#53666E";
+
+  return (
+    <div className="flex items-start gap-2.5 border-b border-rule/50 px-4 py-3 last:border-b-0">
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-label={done ? `Mark ${action.title} not done` : `Mark ${action.title} done`}
+        className={clsx(
+          "mt-[1px] flex size-[20px] shrink-0 items-center justify-center rounded-[2px] border transition-colors",
+          done ? "border-ink bg-ink text-sheet" : "border-ink/25 bg-sheet active:border-ink/60",
+        )}
+      >
+        {done ? <Check size={13} strokeWidth={3} /> : null}
+      </button>
+
+      <button type="button" onClick={onOpen} className="min-w-0 flex-1 text-left">
+        <span
+          className={clsx(
+            "block text-[17px] leading-[1.35]",
+            done && "done-strike text-muted",
+          )}
+        >
+          {action.title || "Untitled action"}
+        </span>
+        <span className="mt-1 flex min-w-0 items-center gap-1.5 font-mono text-[12.5px] text-muted">
+          <span
+            className="inline-block size-[5px] shrink-0 rounded-full"
+            style={{ backgroundColor: color }}
+          />
+          <span className="truncate">
+            {objective
+              ? `${objective.title}${kr && !hideKr ? ` · ${kr.title}` : ""}`
+              : "Business as usual"}
+          </span>
+        </span>
+        <span
+          className="mt-0.5 block font-mono text-[12.5px]"
+          style={{ color: overdue ? "#B0422A" : undefined }}
+        >
+          {formatRange(action.start, action.end)}
+          {overdue ? " · overdue" : ""}
+          {blocked ? " · blocked" : ""}
+        </span>
+      </button>
+      <ChevronRight size={16} className="mt-1 shrink-0 text-muted/40" />
+    </div>
+  );
+}
+
+function MilestoneRow({
+  milestone,
+  today,
+  onOpen,
+  onToggle,
+}: {
+  milestone: Milestone;
+  today: string;
+  onOpen: () => void;
+  onToggle: () => void;
+}) {
+  const overdue = !milestone.done && dayDiff(today, milestone.date) > 0;
+  return (
+    <div className="flex items-start gap-2.5 border-b border-rule/50 px-4 py-3 last:border-b-0">
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-label={milestone.done ? "Mark not reached" : "Mark reached"}
+        className={clsx(
+          "mt-[1px] flex size-[20px] shrink-0 items-center justify-center rounded-[2px] border",
+          milestone.done ? "border-ink bg-ink text-sheet" : "border-ink/25 bg-sheet",
+        )}
+      >
+        {milestone.done ? <Check size={13} strokeWidth={3} /> : null}
+      </button>
+      <button type="button" onClick={onOpen} className="min-w-0 flex-1 text-left">
+        <span
+          className={clsx(
+            "block text-[17px] leading-[1.35]",
+            milestone.done && "done-strike text-muted",
+          )}
+        >
+          {milestone.title}
+        </span>
+        <span
+          className="mt-1 block font-mono text-[12.5px]"
+          style={{ color: overdue ? "#B0422A" : undefined }}
+        >
+          {formatShort(milestone.date)}
+          {overdue ? " · passed" : ""}
+        </span>
+      </button>
+      <ChevronRight size={16} className="mt-1 shrink-0 text-muted/40" />
+    </div>
+  );
+}
+
+function FixedRow({ fixed, onOpen }: { fixed: FixedDate; onOpen: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      className="flex w-full items-start gap-2.5 border-b border-rule/50 px-4 py-3 text-left last:border-b-0"
+    >
+      <Diamond size={10} className="mt-[5px] shrink-0 text-muted" />
+      <span className="min-w-0 flex-1">
+        <span className="block text-[17px] leading-[1.35]">{fixed.title}</span>
+        <span className="mt-1 block font-mono text-[12.5px] text-muted">
+          {FIXED_LABEL[fixed.kind]} · {formatRange(fixed.start, fixed.end)}
+        </span>
+      </span>
+      <ChevronRight size={16} className="mt-1 shrink-0 text-muted/40" />
+    </button>
+  );
+}
+
+function NowView({
+  doc,
+  entries,
+  openAction,
+  toggleAction,
+  openMilestone,
+  toggleMilestone,
+  openFixed,
+}: {
+  doc: ReturnType<typeof usePlan.getState>["doc"];
+  entries: Entry[];
+  openAction: (entry: Entry) => void;
+  toggleAction: (entry: Entry) => void;
+  openMilestone: (milestone: Milestone) => void;
+  toggleMilestone: (milestone: Milestone) => void;
+  openFixed: (fixed: FixedDate) => void;
+}) {
+  const today = todayIso();
+  const sorted = [...entries].sort(
+    (a, b) => a.action.start.localeCompare(b.action.start) || a.action.title.localeCompare(b.action.title),
+  );
+  const open = sorted.filter((entry) => entry.action.status !== "done");
+  const next = open.slice(0, 3);
+  const nextIds = new Set(next.map((entry) => entry.action.id));
+  const soon = open
+    .filter(
+      (entry) =>
+        !nextIds.has(entry.action.id) &&
+        entry.action.start <= addDays(today, 60) &&
+        entry.action.end >= today,
+    )
+    .slice(0, 4);
+  const done = entries.filter((entry) => entry.action.status === "done").length;
+  const milestones = [...doc.milestones]
+    .filter((milestone) => !milestone.done)
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .slice(0, 3);
+  const fixed = [...doc.fixed]
+    .filter((item) => item.end >= today)
+    .sort((a, b) => a.start.localeCompare(b.start))
+    .slice(0, 3);
+
+  const dateLabel = new Date().toLocaleDateString("en-GB", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+  });
+
+  return (
+    <div className="pb-6">
+      <div className="px-4 pt-5">
+        <p className="font-mono text-[12.5px] text-muted">{dateLabel} · {doc.year} plan</p>
+        <h1 className="mt-1 text-[36px] font-semibold leading-none tracking-[-0.035em]">Now</h1>
+        <p className="mt-2 font-mono text-[13px] text-muted">
+          {entries.length} actions · {done} done · {doc.objectives.length} objectives
+        </p>
+      </div>
+
+      <Section title="Next up" meta={`${next.length} of ${open.length}`}>
+        {next.length === 0 ? (
+          <p className="px-4 py-4 text-[14px] text-muted">Nothing open. The plan is clear.</p>
+        ) : (
+          next.map((entry) => (
+            <ActionRow
+              key={entry.action.id}
+              entry={entry}
+              today={today}
+              onOpen={() => openAction(entry)}
+              onToggle={() => toggleAction(entry)}
+            />
+          ))
+        )}
+      </Section>
+
+      {soon.length > 0 ? (
+        <Section title="Also coming">
+          {soon.map((entry) => (
+            <ActionRow
+              key={entry.action.id}
+              entry={entry}
+              today={today}
+              onOpen={() => openAction(entry)}
+              onToggle={() => toggleAction(entry)}
+            />
+          ))}
+        </Section>
+      ) : null}
+
+      <Section title="Milestones" meta={`${milestones.length} open`}>
+        {milestones.length === 0 ? (
+          <p className="px-4 py-4 text-[14px] text-muted">No open milestones.</p>
+        ) : (
+          milestones.map((milestone) => (
+            <MilestoneRow
+              key={milestone.id}
+              milestone={milestone}
+              today={today}
+              onOpen={() => openMilestone(milestone)}
+              onToggle={() => toggleMilestone(milestone)}
+            />
+          ))
+        )}
+      </Section>
+
+      {fixed.length > 0 ? (
+        <Section title="Fixed dates">
+          {fixed.map((item) => (
+            <FixedRow key={item.id} fixed={item} onOpen={() => openFixed(item)} />
+          ))}
+        </Section>
+      ) : null}
+    </div>
+  );
+}
+
+function PlanView({
+  doc,
+  entries,
+  openAction,
+  toggleAction,
+}: {
+  doc: ReturnType<typeof usePlan.getState>["doc"];
+  entries: Entry[];
+  openAction: (entry: Entry) => void;
+  toggleAction: (entry: Entry) => void;
+}) {
+  const today = todayIso();
+  const [mode, setMode] = useState<PlanMode>("date");
+  const [filter, setFilter] = useState<Filter>("open");
+  const [query, setQuery] = useState("");
+  const needle = query.trim().toLowerCase();
+
+  const visible = entries.filter((entry) => {
+    if (filter === "open" && entry.action.status === "done") return false;
+    if (filter === "done" && entry.action.status !== "done") return false;
+    if (!needle) return true;
+    const haystack = `${entry.action.title} ${entry.objective?.title ?? "business as usual"} ${entry.kr?.title ?? ""}`;
+    return haystack.toLowerCase().includes(needle);
+  });
+
+  const months = monthNames();
+  const groups = months
+    .map((label, index) => ({
+      label,
+      entries: visible
+        .filter((entry) => Number(entry.action.start.slice(5, 7)) === index + 1)
+        .sort((a, b) => a.action.start.localeCompare(b.action.start)),
+    }))
+    .filter((group) => group.entries.length > 0);
+
+  return (
+    <div className="pb-6">
+      <div className="px-4 pt-5">
+        <h1 className="text-[36px] font-semibold leading-none tracking-[-0.035em]">Plan</h1>
+        <p className="mt-2 font-mono text-[13px] text-muted">
+          {entries.length} actions · {entries.filter((entry) => entry.action.status === "done").length} done
+        </p>
+      </div>
+
+      <div className="sticky top-0 z-10 mt-4 border-y border-rule bg-paper/95 px-4 py-2.5 backdrop-blur">
+        <div className="flex rounded-[2px] border border-rule bg-sheet p-[2px]">
+          {(
+            [
+              ["date", "By date"],
+              ["objective", "By objective"],
+            ] as const
+          ).map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              onClick={() => setMode(value)}
+              className={clsx(
+                "flex-1 rounded-[1px] py-2 text-[13px]",
+                mode === value ? "bg-ink text-sheet" : "text-muted",
+              )}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
+        <div className="mt-2 flex gap-1.5">
+          <label className="relative min-w-0 flex-1">
+            <Search
+              size={15}
+              className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted"
+            />
+            <input
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Find an action"
+              className="h-10 w-full rounded-[2px] border border-rule bg-sheet pl-9 pr-2 text-[14px] placeholder:text-muted/60 focus:border-ink/30 focus:outline-none"
+            />
+            {query ? (
+              <button
+                type="button"
+                aria-label="Clear search"
+                onClick={() => setQuery("")}
+                className="absolute right-1.5 top-1/2 -translate-y-1/2 p-1 text-muted"
+              >
+                <X size={14} />
+              </button>
+            ) : null}
+          </label>
+          <div className="flex h-10 shrink-0 rounded-[2px] border border-rule bg-sheet p-[2px]">
+            {(
+              [
+                ["open", "Open"],
+                ["all", "All"],
+                ["done", "Done"],
+              ] as const
+            ).map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                onClick={() => setFilter(value)}
+                className={clsx(
+                  "h-full rounded-[1px] px-2.5 text-[12px]",
+                  filter === value ? "bg-ink text-sheet" : "text-muted",
+                )}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {visible.length === 0 ? (
+        <div className="px-4 py-14 text-center">
+          <p className="text-[14px] text-muted">Nothing matches.</p>
+          <button
+            type="button"
+            onClick={() => {
+              setQuery("");
+              setFilter("all");
+            }}
+            className="mt-2 text-[14px] font-medium underline decoration-rule underline-offset-4"
+          >
+            Clear filters
+          </button>
+        </div>
+      ) : mode === "date" ? (
+        <div className="mt-2">
+          {groups.map((group) => (
+            <Section key={group.label} title={group.label} meta={`${group.entries.length}`}>
+              {group.entries.map((entry) => (
+                <ActionRow
+                  key={entry.action.id}
+                  entry={entry}
+                  today={today}
+                  onOpen={() => openAction(entry)}
+                  onToggle={() => toggleAction(entry)}
+                />
+              ))}
+            </Section>
+          ))}
+        </div>
+      ) : (
+        <div className="mt-2">
+          {doc.objectives.map((objective) => {
+            const objectiveEntries = visible.filter((entry) => entry.objective?.id === objective.id);
+            if (objectiveEntries.length === 0 && needle) return null;
+            const palette = OBJECTIVE_COLORS[objective.color];
+            const progress = objectiveProgress(objective);
+            return (
+              <section key={objective.id} className="mt-6">
+                <div
+                  className="flex items-baseline gap-2 border-b border-rule px-4 py-2.5"
+                  style={{ borderLeft: `3px solid ${palette.base}` }}
+                >
+                  <h2 className="min-w-0 flex-1 truncate text-[16px] font-semibold">
+                    {objective.title}
+                  </h2>
+                  <span className="font-mono text-[12.5px] text-muted">
+                    {Math.round(progress)}%
+                  </span>
+                </div>
+                {objective.keyResults.map((kr) => {
+                  const krEntries = objectiveEntries.filter((entry) => entry.kr?.id === kr.id);
+                  if (krEntries.length === 0) return null;
+                  return (
+                    <div key={kr.id}>
+                      <div className="flex items-baseline gap-2 bg-paper/60 px-4 py-2">
+                        <span className="min-w-0 flex-1 truncate text-[14px] text-ink/80">
+                          {kr.title}
+                        </span>
+                        <span className="shrink-0 font-mono text-[12.5px] text-muted">
+                          {krCounts(kr).done}/{krCounts(kr).total}
+                        </span>
+                      </div>
+                      {krEntries.map((entry) => (
+                        <ActionRow
+                          key={entry.action.id}
+                          entry={entry}
+                          today={today}
+                          hideKr
+                          onOpen={() => openAction(entry)}
+                          onToggle={() => toggleAction(entry)}
+                        />
+                      ))}
+                    </div>
+                  );
+                })}
+              </section>
+            );
+          })}
+
+          {visible.some((entry) => !entry.objective) ? (
+            <Section title="Business as usual">
+              {visible
+                .filter((entry) => !entry.objective)
+                .map((entry) => (
+                  <ActionRow
+                    key={entry.action.id}
+                    entry={entry}
+                    today={today}
+                    onOpen={() => openAction(entry)}
+                    onToggle={() => toggleAction(entry)}
+                  />
+                ))}
+            </Section>
+          ) : null}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function DatesView({
+  doc,
+  openMilestone,
+  toggleMilestone,
+  openFixed,
+}: {
+  doc: ReturnType<typeof usePlan.getState>["doc"];
+  openMilestone: (milestone: Milestone) => void;
+  toggleMilestone: (milestone: Milestone) => void;
+  openFixed: (fixed: FixedDate) => void;
+}) {
+  const today = todayIso();
+  const milestones = [...doc.milestones].sort((a, b) => a.date.localeCompare(b.date));
+  const fixed = [...doc.fixed].sort((a, b) => a.start.localeCompare(b.start));
+  const done = milestones.filter((milestone) => milestone.done).length;
+
+  return (
+    <div className="pb-8">
+      <div className="px-4 pt-5">
+        <h1 className="text-[36px] font-semibold leading-none tracking-[-0.035em]">Dates</h1>
+        <p className="mt-2 font-mono text-[13px] text-muted">
+          {milestones.length} milestones · {fixed.length} fixed dates
+        </p>
+      </div>
+
+      <Section title="Milestones" meta={`${done} done`}>
+        {milestones.length === 0 ? (
+          <p className="px-4 py-4 text-[14px] text-muted">No milestones yet.</p>
+        ) : (
+          milestones.map((milestone) => (
+            <MilestoneRow
+              key={milestone.id}
+              milestone={milestone}
+              today={today}
+              onOpen={() => openMilestone(milestone)}
+              onToggle={() => toggleMilestone(milestone)}
+            />
+          ))
+        )}
+      </Section>
+
+      <Section title="Fixed dates" meta={`${fixed.length}`}>
+        {fixed.length === 0 ? (
+          <p className="px-4 py-4 text-[14px] text-muted">No fixed dates yet.</p>
+        ) : (
+          fixed.map((item) => (
+            <FixedRow key={item.id} fixed={item} onOpen={() => openFixed(item)} />
+          ))
+        )}
+      </Section>
+    </div>
+  );
+}
+
+function OkrsView({
+  doc,
+  onEditObjective,
+  onEditKeyResult,
+  onAddKeyResult,
+  onAddObjective,
+}: {
+  doc: ReturnType<typeof usePlan.getState>["doc"];
+  onEditObjective: (objectiveId: string) => void;
+  onEditKeyResult: (objectiveId: string, krId: string) => void;
+  onAddKeyResult: (objectiveId: string) => void;
+  onAddObjective: () => void;
+}) {
+  return (
+    <div className="pb-8">
+      <div className="px-4 pt-5">
+        <h1 className="text-[36px] font-semibold leading-none tracking-[-0.035em]">OKRs</h1>
+        <p className="mt-2 font-mono text-[13px] text-muted">
+          {doc.objectives.length === 0
+            ? "No objectives yet"
+            : `${doc.objectives.length} objectives · tap to edit`}
+        </p>
+      </div>
+
+      {doc.objectives.length === 0 ? (
+        <div className="mt-10 px-4 text-center">
+          <p className="text-[14px] text-muted">No objectives yet.</p>
+          <button
+            type="button"
+            onClick={onAddObjective}
+            className="mt-4 flex h-11 w-full items-center justify-center gap-1.5 rounded-[2px] bg-ink text-[15px] font-medium text-sheet"
+          >
+            <Plus size={15} /> Add objective
+          </button>
+        </div>
+      ) : (
+        <>
+      {doc.objectives.map((objective) => {
+        const palette = OBJECTIVE_COLORS[objective.color];
+        const progress = objectiveProgress(objective);
+        return (
+          <section key={objective.id} className="mt-6">
+            <button
+              type="button"
+              onClick={() => onEditObjective(objective.id)}
+              className="block w-full border-t-[3px] px-4 pt-3 text-left active:bg-paper/60"
+              style={{ borderColor: palette.base }}
+            >
+              <div className="flex items-baseline justify-between gap-2">
+                <span className="font-mono text-[12.5px] text-muted">
+                  {objective.quarter ? `Lead Q${objective.quarter}` : "Sustaining"}
+                </span>
+                <span className="flex shrink-0 items-center gap-1.5 font-mono text-[12px] text-muted">
+                  {Math.round(progress)}%
+                  <Pencil size={13} className="text-muted/50" />
+                </span>
+              </div>
+              <h2 className="mt-1 text-[26px] font-semibold leading-tight tracking-[-0.02em]">
+                {objective.title || "Untitled objective"}
+              </h2>
+              <div className="mt-2">
+                <Progress value={progress} color={palette.base} />
+              </div>
+            </button>
+
+            <div className="mt-3">
+              {objective.keyResults.map((kr) => {
+                const counts = krCounts(kr);
+                const value = krProgress(kr);
+                return (
+                  <button
+                    key={kr.id}
+                    type="button"
+                    onClick={() => onEditKeyResult(objective.id, kr.id)}
+                    className="block w-full border-t border-rule/60 px-4 py-3 text-left active:bg-paper/60"
+                  >
+                    <div className="flex items-start gap-2">
+                      <span className="min-w-0 flex-1 text-[16px] leading-snug">
+                        {kr.title || "Untitled key result"}
+                      </span>
+                      <span className="flex shrink-0 items-center gap-1.5 font-mono text-[12.5px] text-muted">
+                        {Math.round(value)}%
+                        <Pencil size={12} className="text-muted/50" />
+                      </span>
+                    </div>
+                    <div className="mt-1.5 flex items-center gap-2">
+                      <Progress value={value} color={palette.base} />
+                    </div>
+                    <p className="mt-1 font-mono text-[12.5px] text-muted">
+                      {counts.done}/{counts.total} actions · due {formatShort(kr.due)}
+                      {value === 100 && counts.total > 0 ? " · complete" : ""}
+                    </p>
+                  </button>
+                );
+              })}
+
+              <button
+                type="button"
+                onClick={() => onAddKeyResult(objective.id)}
+                className="flex w-full items-center justify-center gap-1.5 border-t border-dashed border-rule py-3.5 text-[14px] text-muted active:bg-paper/60"
+              >
+                <Plus size={14} /> Add key result
+              </button>
+            </div>
+          </section>
+        );
+      })}
+
+      {doc.objectives.length < 3 ? (
+        <button
+          type="button"
+          onClick={onAddObjective}
+          className="mx-4 mt-6 flex w-[calc(100%-2rem)] items-center justify-center gap-1.5 border border-dashed border-rule py-3.5 text-[14px] text-muted active:bg-paper/60"
+        >
+          <Plus size={14} /> Add objective
+        </button>
+      ) : null}
+        </>
+      )}
+    </div>
+  );
+}
+
+function EditSheet({
+  target,
+  doc,
+  onClose,
+}: {
+  target: EditTarget;
+  doc: ReturnType<typeof usePlan.getState>["doc"];
+  onClose: () => void;
+}) {
+  const update = usePlan((state) => state.update);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const objective = doc.objectives.find((item) => item.id === target.objectiveId);
+  const kr =
+    target.type === "keyResult"
+      ? objective?.keyResults.find((item) => item.id === target.krId)
+      : undefined;
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  useEffect(() => {
+    if (!confirmDelete) return;
+    const timer = window.setTimeout(() => setConfirmDelete(false), 4000);
+    return () => window.clearTimeout(timer);
+  }, [confirmDelete]);
+
+  if (!objective || (target.type === "keyResult" && !kr)) return null;
+
+  const objectiveActionCount = objective.keyResults.reduce(
+    (sum, item) => sum + item.actions.length,
+    0,
+  );
+
+  const patchObjective = (mutate: (item: Objective) => void) =>
+    update((draft) => {
+      const item = draft.objectives.find((entry) => entry.id === objective.id);
+      if (item) mutate(item);
+    });
+
+  const patchKr = (mutate: (item: KeyResult) => void) =>
+    update((draft) => {
+      const item = draft.objectives
+        .find((entry) => entry.id === objective.id)
+        ?.keyResults.find((entry) => entry.id === kr?.id);
+      if (item) mutate(item);
+    });
+
+  const fieldLabel = "mb-1.5 block text-[12.5px] font-medium text-muted";
+  const field =
+    "w-full rounded-[2px] border border-rule bg-sheet px-3 py-2.5 text-[17px] leading-snug text-ink placeholder:text-muted/40 focus:border-ink/40 focus:outline-none";
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex flex-col justify-end bg-ink/25"
+      onClick={onClose}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={target.type === "objective" ? "Edit objective" : "Edit key result"}
+        className="max-h-[92%] overflow-y-auto rounded-t-[10px] border-t border-rule bg-sheet px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-2.5"
+        onClick={(event) => event.stopPropagation()}
+      >
+        <div className="mx-auto h-1 w-9 rounded-full bg-rule" />
+
+        <div className="mt-4 flex items-start justify-between gap-3">
+          <div>
+            <p className="text-[13px] font-medium text-muted">
+              {target.type === "objective" ? "Edit objective" : "Edit key result"}
+            </p>
+            <p className="mt-1 font-mono text-[12.5px] text-muted/80">{objective.title}</p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close editor"
+            className="flex size-9 shrink-0 items-center justify-center rounded-[2px] border border-rule text-muted"
+          >
+            <X size={16} />
+          </button>
+        </div>
+
+        {target.type === "objective" ? (
+          <>
+            <label className="mt-5 block">
+              <span className={fieldLabel}>Title</span>
+              <AutoTextarea
+                autoFocus
+                minRows={1}
+                value={objective.title}
+                onChange={(event) =>
+                  patchObjective((item) => {
+                    item.title = event.target.value;
+                  })
+                }
+                className={field}
+              />
+            </label>
+
+            <label className="mt-4 block">
+              <span className={fieldLabel}>Lead quarter</span>
+              <select
+                value={objective.quarter}
+                onChange={(event) =>
+                  patchObjective((item) => {
+                    item.quarter = Number(event.target.value) as Objective["quarter"];
+                  })
+                }
+                className={`${field} h-12`}
+              >
+                <option value={0}>No lead quarter</option>
+                <option value={1}>Lead Q1</option>
+                <option value={2}>Lead Q2</option>
+                <option value={3}>Lead Q3</option>
+                <option value={4}>Lead Q4</option>
+              </select>
+            </label>
+
+            <div className="mt-4">
+              <span className={fieldLabel}>Colour</span>
+              <div className="flex items-center gap-2.5">
+                {(Object.keys(OBJECTIVE_COLORS) as (keyof typeof OBJECTIVE_COLORS)[]).map(
+                  (color) => (
+                    <button
+                      key={color}
+                      type="button"
+                      aria-label={OBJECTIVE_COLORS[color].label}
+                      aria-pressed={objective.color === color}
+                      onClick={() =>
+                        patchObjective((item) => {
+                          item.color = color;
+                        })
+                      }
+                      className="size-8 rounded-[3px] border-2"
+                      style={{
+                        backgroundColor: OBJECTIVE_COLORS[color].base,
+                        borderColor:
+                          objective.color === color ? "#15181A" : "transparent",
+                      }}
+                    />
+                  ),
+                )}
+              </div>
+            </div>
+          </>
+        ) : (
+          <>
+            <label className="mt-5 block">
+              <span className={fieldLabel}>Title</span>
+              <AutoTextarea
+                autoFocus
+                minRows={1}
+                value={kr?.title ?? ""}
+                onChange={(event) =>
+                  patchKr((item) => {
+                    item.title = event.target.value;
+                  })
+                }
+                className={field}
+              />
+            </label>
+
+            <label className="mt-4 block">
+              <span className={fieldLabel}>Due</span>
+              <input
+                type="date"
+                value={kr?.due ?? ""}
+                onChange={(event) =>
+                  patchKr((item) => {
+                    item.due = event.target.value;
+                  })
+                }
+                className={`${field} h-12`}
+              />
+            </label>
+
+            <p className="mt-4 font-mono text-[12.5px] text-muted">
+              Progress comes from its actions: {kr ? `${krCounts(kr).done} of ${krCounts(kr).total} done` : ""}.
+            </p>
+          </>
+        )}
+
+        <button
+          type="button"
+          onClick={onClose}
+          className="mt-6 h-12 w-full rounded-[2px] bg-ink text-[15px] font-medium text-sheet"
+        >
+          Done
+        </button>
+        <p className="mt-2.5 text-center font-mono text-[11.5px] text-muted/70">
+          Changes save automatically.
+        </p>
+
+        {target.type === "keyResult" ? (
+          <div className="mt-5 border-t border-rule pt-4">
+            <p className="text-[12px] leading-relaxed text-muted">
+              {kr && kr.actions.length > 0
+                ? `Deleting this goal also removes its ${kr.actions.length} ${kr.actions.length === 1 ? "action" : "actions"}.`
+                : "This goal has no actions."}
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                if (!confirmDelete) {
+                  setConfirmDelete(true);
+                  return;
+                }
+                patchObjective((item) => {
+                  item.keyResults = item.keyResults.filter((entry) => entry.id !== kr?.id);
+                });
+                onClose();
+              }}
+              className={clsx(
+                "mt-2.5 h-11 w-full rounded-[2px] border text-[14px] transition-colors",
+                confirmDelete
+                  ? "border-accent bg-accent-soft text-accent"
+                  : "border-rule text-muted",
+              )}
+            >
+              {confirmDelete ? "Tap again to delete" : "Delete key result"}
+            </button>
+          </div>
+        ) : (
+          <div className="mt-5 border-t border-rule pt-4">
+            <p className="text-[12px] leading-relaxed text-muted">
+              Deleting this objective also removes its {objective.keyResults.length}{" "}
+              {objective.keyResults.length === 1 ? "key result" : "key results"} and{" "}
+              {objectiveActionCount}{" "}
+              {objectiveActionCount === 1 ? "action" : "actions"}.
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                if (!confirmDelete) {
+                  setConfirmDelete(true);
+                  return;
+                }
+                update((draft) => {
+                  draft.objectives = draft.objectives.filter(
+                    (entry) => entry.id !== objective.id,
+                  );
+                  for (const milestone of draft.milestones) {
+                    if (milestone.objectiveId === objective.id) {
+                      milestone.objectiveId = undefined;
+                    }
+                  }
+                });
+                onClose();
+              }}
+              className={clsx(
+                "mt-2.5 h-11 w-full rounded-[2px] border text-[14px] transition-colors",
+                confirmDelete
+                  ? "border-accent bg-accent-soft text-accent"
+                  : "border-rule text-muted",
+              )}
+            >
+              {confirmDelete ? "Tap again to delete" : "Delete objective"}
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function MobilePlanner({ onAdd }: { onAdd: (kind: AddKind) => void }) {
+  const doc = usePlan((state) => state.doc);
+  const select = usePlan((state) => state.select);
+  const update = usePlan((state) => state.update);
+  const sync = usePlan((state) => state.sync);
+
+  const [tab, setTab] = useState<Tab>("now");
+  const [captureOpen, setCaptureOpen] = useState(false);
+  const [edit, setEdit] = useState<EditTarget | null>(null);
+  const mainRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    mainRef.current?.scrollTo({ top: 0 });
+  }, [tab]);
+
+  const entries = useMemo<Entry[]>(() => {
+    const list: Entry[] = [];
+    for (const objective of doc.objectives) {
+      for (const kr of objective.keyResults) {
+        for (const action of kr.actions) list.push({ action, objective, kr });
+      }
+    }
+    for (const action of doc.bau) list.push({ action });
+    return list;
+  }, [doc]);
+
+  const toggleAction = (entry: Entry) => {
+    const id = entry.action.id;
+    update((draft) => {
+      const apply = (action: Action) => {
+        action.status = action.status === "done" ? "planned" : "done";
+      };
+      for (const objective of draft.objectives) {
+        for (const kr of objective.keyResults) {
+          const action = kr.actions.find((item) => item.id === id);
+          if (action) apply(action);
+        }
+      }
+      const bau = draft.bau.find((item) => item.id === id);
+      if (bau) apply(bau);
+    });
+  };
+
+  const toggleMilestone = (milestone: Milestone) => {
+    update((draft) => {
+      const item = draft.milestones.find((entry) => entry.id === milestone.id);
+      if (item) item.done = !item.done;
+    });
+  };
+
+  const openAction = (entry: Entry) =>
+    select({ type: "action", id: entry.action.id, objectiveId: entry.objective?.id });
+
+  const addObjective = () => {
+    if (doc.objectives.length >= 3) return;
+    const id = crypto.randomUUID();
+    const color = COLOR_ORDER[doc.objectives.length % COLOR_ORDER.length];
+    update((draft) => {
+      draft.objectives.push({
+        id,
+        title: "",
+        color,
+        quarter: 0,
+        keyResults: [],
+      });
+    });
+    setEdit({ type: "objective", objectiveId: id });
+  };
+
+  const addKeyResult = (objectiveId: string) => {
+    const objective = doc.objectives.find((item) => item.id === objectiveId);
+    if (!objective) return;
+    const id = crypto.randomUUID();
+    const due = objective.quarter
+      ? quarterRange(doc.year, objective.quarter).end
+      : `${doc.year}-12-31`;
+    update((draft) => {
+      const item = draft.objectives.find((entry) => entry.id === objectiveId);
+      if (item) item.keyResults.push({ id, title: "", due, actions: [] });
+    });
+    setEdit({ type: "keyResult", objectiveId, krId: id });
+  };
+
+  return (
+    <div className="flex h-full flex-col bg-paper">
+      <header
+        className="shrink-0 border-b border-rule bg-sheet"
+        style={{ paddingTop: "env(safe-area-inset-top)" }}
+      >
+        <div className="flex h-14 items-center gap-2 px-4">
+          <div className="flex size-7 items-center justify-center rounded-[2px] bg-ink font-mono text-[14px] font-medium text-sheet">
+            27
+          </div>
+          <span className="text-[16px] font-semibold tracking-[-0.01em]">Work 2027</span>
+          <div className="ml-auto flex items-center gap-2.5">
+            <MobileSync />
+            <button
+              type="button"
+              onClick={() => setCaptureOpen(true)}
+              aria-label="Add to the plan"
+              className="flex size-8 items-center justify-center rounded-full bg-ink text-sheet"
+            >
+              <Plus size={16} />
+            </button>
+          </div>
+        </div>
+        {sync === "error" ? (
+          <div className="border-t border-rule bg-accent-soft/40 px-4 py-1.5 font-mono text-[12.5px] text-accent">
+            Offline — changes stay on this phone and sync when the server returns.
+          </div>
+        ) : null}
+      </header>
+
+      <div ref={mainRef} className="min-h-0 flex-1 overflow-y-auto">
+        {tab === "now" ? (
+          <NowView
+            doc={doc}
+            entries={entries}
+            openAction={openAction}
+            toggleAction={toggleAction}
+            openMilestone={(milestone) => select({ type: "milestone", id: milestone.id })}
+            toggleMilestone={toggleMilestone}
+            openFixed={(fixed) => select({ type: "fixed", id: fixed.id })}
+          />
+        ) : null}
+        {tab === "plan" ? (
+          <PlanView
+            doc={doc}
+            entries={entries}
+            openAction={openAction}
+            toggleAction={toggleAction}
+          />
+        ) : null}
+        {tab === "dates" ? (
+          <DatesView
+            doc={doc}
+            openMilestone={(milestone) => select({ type: "milestone", id: milestone.id })}
+            toggleMilestone={toggleMilestone}
+            openFixed={(fixed) => select({ type: "fixed", id: fixed.id })}
+          />
+        ) : null}
+        {tab === "okrs" ? (
+          <OkrsView
+            doc={doc}
+            onEditObjective={(objectiveId) => setEdit({ type: "objective", objectiveId })}
+            onEditKeyResult={(objectiveId, krId) =>
+              setEdit({ type: "keyResult", objectiveId, krId })
+            }
+            onAddKeyResult={addKeyResult}
+            onAddObjective={addObjective}
+          />
+        ) : null}
+      </div>
+
+      <nav
+        className="flex shrink-0 items-stretch border-t border-rule bg-sheet"
+        style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
+        aria-label="Mobile navigation"
+      >
+        {(
+          [
+            ["now", "Now", Compass],
+            ["plan", "Plan", ListChecks],
+            ["dates", "Dates", CalendarDays],
+            ["okrs", "OKRs", Target],
+          ] as const
+        ).map(([value, label, Icon]) => (
+          <button
+            key={value}
+            type="button"
+            onClick={() => setTab(value)}
+            aria-current={tab === value ? "page" : undefined}
+            className={clsx(
+              "relative flex flex-1 flex-col items-center justify-center gap-0.5 py-2",
+              tab === value ? "text-ink" : "text-muted",
+            )}
+          >
+            {tab === value ? (
+              <span className="absolute top-0 h-[2px] w-7 bg-ink" />
+            ) : null}
+            <Icon size={20} strokeWidth={tab === value ? 2.2 : 1.7} />
+            <span className="text-[12.5px]">{label}</span>
+          </button>
+        ))}
+      </nav>
+
+      {captureOpen ? (
+        <div
+          className="fixed inset-0 z-50 flex flex-col justify-end bg-ink/25"
+          onClick={() => setCaptureOpen(false)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Add to the plan"
+            className="rounded-t-[10px] border-t border-rule bg-sheet px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-2.5"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="mx-auto h-1 w-9 rounded-full bg-rule" />
+            <p className="mt-4 text-[13px] font-medium text-muted">Add to the plan</p>
+            <div className="mt-2 divide-y divide-rule/60">
+              {(
+                [
+                  ["action", "Action", "Dated work that moves a key result", Check],
+                  ["milestone", "Milestone", "A date that matters", Flag],
+                  ["fixed", "Fixed date", "Fair, shutdown, holiday", Diamond],
+                ] as const
+              ).map(([kind, label, hint, Icon]) => (
+                <button
+                  key={kind}
+                  type="button"
+                  onClick={() => {
+                    setCaptureOpen(false);
+                    onAdd(kind);
+                  }}
+                  className="flex w-full items-center gap-3 py-3.5 text-left"
+                >
+                  <Icon size={16} className="text-muted" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[17px] font-medium">{label}</span>
+                    <span className="block text-[12.5px] text-muted">{hint}</span>
+                  </span>
+                  <ChevronRight size={16} className="text-muted/40" />
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={() => setCaptureOpen(false)}
+              className="mt-2 h-10 w-full rounded-[2px] border border-rule text-[14px] text-muted"
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      ) : null}
+
+      {edit ? (
+        <EditSheet
+          key={
+            edit.type === "keyResult"
+              ? `kr-${edit.krId}`
+              : `objective-${edit.objectiveId}`
+          }
+          target={edit}
+          doc={doc}
+          onClose={() => setEdit(null)}
+        />
+      ) : null}
+    </div>
+  );
+}

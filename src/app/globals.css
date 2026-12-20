@@ -1,0 +1,108 @@
+@import "tailwindcss";
+
+@theme {
+  --color-paper: #f1f2ed;
+  --color-sheet: #fcfcf9;
+  --color-ink: #15181a;
+  --color-muted: #6b726b;
+  --color-rule: #d9dbd2;
+  --color-accent: #c34a2c;
+  --color-accent-soft: #f4e2db;
+
+  --font-sans: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, monospace;
+
+  --radius-sm: 2px;
+  --radius-md: 3px;
+}
+
+:root {
+  color-scheme: light;
+  --obj: #3e5c76;
+  --obj-soft: #e3eaf0;
+  --obj-deep: #22384a;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background: #f0d9d1;
+  color: #15181a;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+input[type="date"]::-webkit-calendar-picker-indicator {
+  opacity: 0.45;
+}
+
+/* A quiet drafting grid, used behind the timeline. */
+.draft-grid {
+  background-image:
+    linear-gradient(to right, rgba(21, 24, 26, 0.035) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(21, 24, 26, 0.035) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+.hatch {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgba(21, 24, 26, 0.06) 0 1px,
+    transparent 1px 7px
+  );
+}
+
+.done-strike {
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+}
+
+.timeline-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: #c3c7bb transparent;
+}
+
+.timeline-scroll::-webkit-scrollbar {
+  height: 11px;
+  width: 11px;
+}
+
+.timeline-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.timeline-scroll::-webkit-scrollbar-thumb {
+  background: #c3c7bb;
+  border: 3px solid var(--color-paper);
+  border-radius: 8px;
+}
+
+.timeline-scroll::-webkit-scrollbar-thumb:hover {
+  background: #a8ada0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

@@ -1,0 +1,87 @@
+export type Status = "planned" | "active" | "done" | "blocked";
+
+export type ColorKey = "slate" | "moss" | "ochre" | "plum" | "steel";
+
+export type FixedKind = "event" | "factory" | "holiday" | "review";
+
+export interface ChecklistItem {
+  id: string;
+  text: string;
+  done: boolean;
+}
+
+export interface Action {
+  id: string;
+  title: string;
+  start: string;
+  end: string;
+  status: Status;
+  notes?: string;
+  checklist?: ChecklistItem[];
+}
+
+export interface KeyResult {
+  id: string;
+  title: string;
+  due: string;
+  actions: Action[];
+}
+
+export interface Objective {
+  id: string;
+  title: string;
+  color: ColorKey;
+  quarter: 0 | 1 | 2 | 3 | 4;
+  keyResults: KeyResult[];
+}
+
+export interface Milestone {
+  id: string;
+  title: string;
+  date: string;
+  objectiveId?: string;
+  done: boolean;
+  notes?: string;
+}
+
+export interface FixedDate {
+  id: string;
+  title: string;
+  start: string;
+  end: string;
+  kind: FixedKind;
+}
+
+export interface Settings {
+  hoursPerWeek: number;
+  weeksWorked: number;
+  overheadPct: number;
+  roleTitle?: string;
+  roleNotes?: string;
+}
+
+export interface PlanDoc {
+  version: 1;
+  year: number;
+  title: string;
+  updatedAt: string;
+  objectives: Objective[];
+  bau: Action[];
+  milestones: Milestone[];
+  fixed: FixedDate[];
+  settings: Settings;
+}
+
+export type Selection =
+  | { type: "action"; id: string; objectiveId?: string }
+  | { type: "milestone"; id: string }
+  | { type: "fixed"; id: string };
+
+export type View = "timeline" | "okrs" | "capacity";
+
+export type ZoomPreset = "year" | "quarter" | "month" | "week" | "fit" | "in" | "out";
+
+export interface ZoomRequest {
+  preset: ZoomPreset;
+  nonce: number;
+}
