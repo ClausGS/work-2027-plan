@@ -15,3 +15,23 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
 
 <!-- END:nextjs-agent-upgrade -->
+
+<!-- BEGIN:project-workflow -->
+
+## Deployment workflow (this repository)
+
+Every code change must be committed and pushed to GitHub before it is considered shipped:
+
+```bash
+git add -A
+git commit -m "Describe the change"
+git push origin main
+```
+
+Vercel is connected to `ClausGS/work-2027-plan` and deploys `main` automatically.
+**Never run `vercel --prod` for routine changes** — that bypasses the Git history the
+user relies on. After pushing, verify the Git deployment is READY and the production
+URL serves the change. Secrets stay in Vercel environment variables; `.env.local` is
+gitignored and must never be committed.
+
+<!-- END:project-workflow -->

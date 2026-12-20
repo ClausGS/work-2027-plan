@@ -5,6 +5,21 @@ objectives → key results → actions; milestones and fixed dates; a capacity m
 
 Live: <https://work-2027-plan.vercel.app>
 
+## Deployment — the rule
+
+Every change ships through GitHub. Do not use `vercel --prod` for routine updates.
+
+```bash
+git add -A
+git commit -m "Describe the change"
+git push origin main
+```
+
+Vercel is connected to `ClausGS/work-2027-plan` and deploys `main` automatically.
+After pushing, confirm the Git deployment reaches **READY** and the production alias
+serves the new build. Environment variables (`PLAN_PASSCODE`, `BLOB_READ_WRITE_TOKEN`)
+live in Vercel, never in the repo. `.env.local` stays gitignored.
+
 ## Stack
 
 - Next.js 16 (App Router) + React 19 + TypeScript + Tailwind CSS 4
