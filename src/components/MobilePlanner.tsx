@@ -4,7 +4,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   CalendarDays,
   Check,
+  ChevronDown,
   ChevronRight,
+  ChevronsDownUp,
+  ChevronsUpDown,
   Compass,
   Diamond,
   Flag,
@@ -87,13 +90,13 @@ function Section({
 function ActionRow({
   entry,
   today,
-  hideKr = false,
+  grouped = false,
   onOpen,
   onToggle,
 }: {
   entry: Entry;
   today: string;
-  hideKr?: boolean;
+  grouped?: boolean;
   onOpen: () => void;
   onToggle: () => void;
 }) {
@@ -124,30 +127,39 @@ function ActionRow({
       <button type="button" onClick={onOpen} className="min-w-0 flex-1 text-left">
         <span
           className={clsx(
-            "block text-[17px] leading-[1.35]",
+            "block leading-[1.35]",
+            grouped ? "text-[15px]" : "text-[17px]",
             done && "done-strike",
           )}
         >
           {action.title || "Untitled action"}
         </span>
-        <span className="mt-1 flex min-w-0 items-center gap-1.5 font-mono text-[12.5px] text-muted">
-          <span
-            className="inline-block size-[5px] shrink-0 rounded-full"
-            style={{ backgroundColor: color }}
-          />
-          <span className="truncate">
-            {objective
-              ? `${objective.title}${kr && !hideKr ? ` · ${kr.title}` : ""}`
-              : "Business as usual"}
-          </span>
-        </span>
         <span
-          className="mt-0.5 block font-mono text-[12.5px]"
-          style={{ color: overdue ? "#B0422A" : undefined }}
+          className={
+            grouped
+              ? "mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[13px] text-ink/70"
+              : "mt-1 block font-mono text-[12.5px]"
+          }
         >
-          {formatRange(action.start, action.end)}
-          {overdue ? " · overdue" : ""}
-          {blocked ? " · blocked" : ""}
+          <span className={clsx("flex min-w-0 items-center gap-1.5", !grouped && "text-muted")}>
+            <span
+              className="inline-block size-[5px] shrink-0 rounded-full"
+              style={{ backgroundColor: color }}
+            />
+            <span className="truncate">
+              {objective
+                ? `${objective.title}${kr && !grouped ? ` · ${kr.title}` : ""}`
+                : "Business as usual"}
+            </span>
+          </span>
+          <span
+            className={grouped ? undefined : "mt-0.5 block"}
+            style={{ color: overdue ? "#B0422A" : undefined }}
+          >
+            {formatRange(action.start, action.end)}
+            {overdue ? " · overdue" : ""}
+            {blocked ? " · blocked" : ""}
+          </span>
         </span>
       </button>
       <ChevronRight size={16} className="mt-1 shrink-0 text-muted/40" />
@@ -350,6 +362,7 @@ function PlanView({
   const today = todayIso();
   const [mode, setMode] = useState<PlanMode>("objective");
   const [filter, setFilter] = useState<Filter>("all");
+  const [collapsed, setCollapsed] = useState<string[]>([]);
   const [query, setQuery] = useState("");
   const needle = query.trim().toLowerCase();
 
@@ -366,6 +379,57 @@ function PlanView({
     visible.sort((a, b) => Number(a.action.status === "done") - Number(b.action.status === "done"));
   }
 
+  const objectiveGroups = doc.objectives
+    .map((objective) => ({
+      objective,
+      actions: visible.filter((entry) => entry.objective?.id === objective.id),
+    }))
+    .filter(({ actions }) => actions.length > 0 || (!needle && filter === "all"));
+  const bau = visible.filter((entry) => !entry.objective);
+  const groupIds = objectiveGroups.map(({ objective }) => objective.id);
+  if (bau.length) groupIds.push("bau");
+  const allCollapsed = groupIds.every((id) => collapsed.includes(id));
+
+  function renderAction(entry: Entry) {
+    return (
+      <ActionRow
+        key={entry.action.id}
+        entry={entry}
+        today={today}
+        grouped={mode === "objective"}
+        onOpen={() => openAction(entry)}
+        onToggle={() => toggleAction(entry)}
+      />
+    );
+  }
+
+  function groupHeader(id: string, title: string, color: string, progress?: number) {
+    const expanded = !collapsed.includes(id);
+    return (
+      <h2>
+        <button
+          type="button"
+          aria-expanded={expanded}
+          onClick={() =>
+            setCollapsed((ids) =>
+              ids.includes(id) ? ids.filter((key) => key !== id) : [...ids, id],
+            )
+          }
+          className="flex min-h-12 w-full items-center gap-2 border-b border-rule px-4 py-2.5 text-left"
+          style={{ borderLeft: `3px solid ${color}` }}
+        >
+          <span className="min-w-0 flex-1 wrap-anywhere text-[18px] font-bold leading-tight">
+            {title}
+          </span>
+          {progress !== undefined ? (
+            <span className="font-mono text-[12.5px] text-muted">{Math.round(progress)}%</span>
+          ) : null}
+          {expanded ? <ChevronDown size={18} /> : <ChevronRight size={18} />}
+        </button>
+      </h2>
+    );
+  }
+
   const months = monthNames();
   const groups = months
     .map((label, index) => ({
@@ -379,7 +443,19 @@ function PlanView({
   return (
     <div className="pb-6">
       <div className="px-4 pt-5">
-        <h1 className="text-[36px] font-semibold leading-none tracking-[-0.035em]">Plan</h1>
+        <div className="flex items-center justify-between gap-2">
+          <h1 className="text-[36px] font-semibold leading-none tracking-[-0.035em]">Plan</h1>
+          {mode === "objective" && groupIds.length > 0 ? (
+            <button
+              type="button"
+              className="-my-1 flex min-h-11 items-center gap-1.5 text-[13px] font-medium text-ink/80"
+              onClick={() => setCollapsed(allCollapsed ? [] : groupIds)}
+            >
+              {allCollapsed ? <ChevronsUpDown size={16} /> : <ChevronsDownUp size={16} />}
+              {allCollapsed ? "Expand all" : "Collapse all"}
+            </button>
+          ) : null}
+        </div>
         <p className="mt-2 font-mono text-[13px] text-muted">
           {entries.length} actions · {entries.filter((entry) => entry.action.status === "done").length} done
         </p>
@@ -415,7 +491,10 @@ function PlanView({
             />
             <input
               value={query}
-              onChange={(event) => setQuery(event.target.value)}
+              onChange={(event) => {
+                setQuery(event.target.value);
+                setCollapsed([]);
+              }}
               placeholder="Find an action"
               className="h-10 w-full rounded-[2px] border border-rule bg-sheet pl-9 pr-2 text-[14px] placeholder:text-muted/60 focus:border-ink/30 focus:outline-none"
             />
@@ -472,61 +551,32 @@ function PlanView({
         <div className="mt-2">
           {groups.map((group) => (
             <Section key={group.label} title={group.label} meta={`${group.entries.length}`}>
-              {group.entries.map((entry) => (
-                <ActionRow
-                  key={entry.action.id}
-                  entry={entry}
-                  today={today}
-                  onOpen={() => openAction(entry)}
-                  onToggle={() => toggleAction(entry)}
-                />
-              ))}
+              {group.entries.map(renderAction)}
             </Section>
           ))}
         </div>
       ) : (
         <div className="mt-2">
-          {doc.objectives.map((objective) => {
-            const objectiveEntries = visible.filter((entry) => entry.objective?.id === objective.id);
-            if (objectiveEntries.length === 0 && needle) return null;
+          {objectiveGroups.map(({ objective, actions }) => {
             const palette = OBJECTIVE_COLORS[objective.color];
             const progress = objectiveProgress(objective);
             return (
               <section key={objective.id} className="mt-6">
-                <div
-                  className="flex items-baseline gap-2 border-b border-rule px-4 py-2.5"
-                  style={{ borderLeft: `3px solid ${palette.base}` }}
-                >
-                  <h2 className="min-w-0 flex-1 truncate text-[16px] font-semibold">
-                    {objective.title}
-                  </h2>
-                  <span className="font-mono text-[12.5px] text-muted">
-                    {Math.round(progress)}%
-                  </span>
-                </div>
-                {objective.keyResults.map((kr) => {
-                  const krEntries = objectiveEntries.filter((entry) => entry.kr?.id === kr.id);
+                {groupHeader(objective.id, objective.title || "Untitled objective", palette.base, progress)}
+                {!collapsed.includes(objective.id) && objective.keyResults.map((kr) => {
+                  const krEntries = actions.filter((entry) => entry.kr?.id === kr.id);
                   if (krEntries.length === 0) return null;
                   return (
-                    <div key={kr.id}>
-                      <div className="flex items-baseline gap-2 bg-paper/60 px-4 py-2">
-                        <span className="min-w-0 flex-1 truncate text-[14px] text-ink/80">
+                    <div key={kr.id} className="border-b border-rule last:border-b-0">
+                      <div className="flex items-baseline gap-3 px-4 pt-3 pb-1">
+                        <h3 className="min-w-0 flex-1 text-[16px] font-semibold leading-snug text-balance wrap-anywhere">
                           {kr.title}
-                        </span>
+                        </h3>
                         <span className="shrink-0 font-mono text-[12.5px] text-muted">
                           {krCounts(kr).done}/{krCounts(kr).total}
                         </span>
                       </div>
-                      {krEntries.map((entry) => (
-                        <ActionRow
-                          key={entry.action.id}
-                          entry={entry}
-                          today={today}
-                          hideKr
-                          onOpen={() => openAction(entry)}
-                          onToggle={() => toggleAction(entry)}
-                        />
-                      ))}
+                      {krEntries.map(renderAction)}
                     </div>
                   );
                 })}
@@ -534,20 +584,11 @@ function PlanView({
             );
           })}
 
-          {visible.some((entry) => !entry.objective) ? (
-            <Section title="Business as usual">
-              {visible
-                .filter((entry) => !entry.objective)
-                .map((entry) => (
-                  <ActionRow
-                    key={entry.action.id}
-                    entry={entry}
-                    today={today}
-                    onOpen={() => openAction(entry)}
-                    onToggle={() => toggleAction(entry)}
-                  />
-                ))}
-            </Section>
+          {bau.length > 0 ? (
+            <section className="mt-6">
+              {groupHeader("bau", "Business as usual", OBJECTIVE_COLORS.steel.base)}
+              {!collapsed.includes("bau") && bau.map(renderAction)}
+            </section>
           ) : null}
         </div>
       )}
