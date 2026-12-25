@@ -131,7 +131,12 @@ export function Header({ onAdd, onOpenSidebar }: { onAdd: (kind: AddKind) => voi
             >
               {(
                 [
-                  { kind: "action", label: "Action", hint: "A dated piece of work", icon: Check },
+                  {
+                    kind: "action",
+                    label: "Key Initiative",
+                    hint: "Work that moves a key result",
+                    icon: Check,
+                  },
                   { kind: "milestone", label: "Milestone", hint: "A date that matters", icon: Flag },
                   { kind: "fixed", label: "Fixed date", hint: "Fairs, shutdowns, holidays", icon: Diamond },
                 ] as const

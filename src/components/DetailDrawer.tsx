@@ -77,8 +77,8 @@ export function DetailDrawer() {
 
   const kindLabel = action
     ? objective
-      ? "Action · objective"
-      : "Action · business as usual"
+      ? "Key Initiative · objective"
+      : "Key Initiative · business as usual"
     : milestone
       ? "Milestone"
       : "Fixed date";
@@ -382,7 +382,7 @@ export function DetailDrawer() {
                     select(null);
                   }}
                 >
-                  Delete action
+                  Delete key initiative
                 </DangerButton>
               </div>
             </div>

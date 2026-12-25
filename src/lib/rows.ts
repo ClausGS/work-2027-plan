@@ -142,7 +142,7 @@ export function buildRows(doc: PlanDoc, collapsed: Set<string>): Row[] {
         rows.push({
           kind: "empty",
           key: `${krKey}:empty`,
-          label: "No actions scheduled.",
+          label: "No key initiatives scheduled.",
           height: 30,
         });
       }

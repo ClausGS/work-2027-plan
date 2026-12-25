@@ -132,7 +132,7 @@ function ActionRow({
             done && "done-strike",
           )}
         >
-          {action.title || "Untitled action"}
+          {action.title || "Untitled initiative"}
         </span>
         <span
           className={
@@ -287,7 +287,7 @@ function NowView({
         <p className="font-mono text-[12.5px] text-muted">{dateLabel} · {doc.year} plan</p>
         <h1 className="mt-1 text-[36px] font-semibold leading-none tracking-[-0.035em]">Now</h1>
         <p className="mt-2 font-mono text-[13px] text-muted">
-          {entries.length} actions · {done} done · {doc.objectives.length} objectives
+          {entries.length} initiatives · {done} done · {doc.objectives.length} objectives
         </p>
       </div>
 
@@ -466,7 +466,7 @@ function PlanView({
           ) : null}
         </div>
         <p className="mt-2 font-mono text-[13px] text-muted">
-          {entries.length} actions · {entries.filter((entry) => entry.action.status === "done").length} done
+          {entries.length} initiatives · {entries.filter((entry) => entry.action.status === "done").length} done
         </p>
       </div>
 
@@ -504,7 +504,7 @@ function PlanView({
                 setQuery(event.target.value);
                 setCollapsed([]);
               }}
-              placeholder="Find an action"
+              placeholder="Find an initiative"
               className="h-10 w-full rounded-[2px] border border-rule bg-sheet pl-9 pr-2 text-[14px] placeholder:text-muted/60 focus:border-ink/30 focus:outline-none"
             />
             {query ? (
@@ -759,7 +759,7 @@ function OkrsView({
                       <Progress value={value} color={palette.base} />
                     </div>
                     <p className="mt-1 font-mono text-[12.5px] text-muted">
-                      {counts.done}/{counts.total} actions · due {formatShort(kr.due)}
+                      {counts.done}/{counts.total} initiatives · due {formatShort(kr.due)}
                       {value === 100 && counts.total > 0 ? " · complete" : ""}
                     </p>
                   </button>
@@ -778,7 +778,7 @@ function OkrsView({
         );
       })}
 
-      {doc.objectives.length < 3 ? (
+      {doc.objectives.length < 4 ? (
         <button
           type="button"
           onClick={onAddObjective}
@@ -975,7 +975,7 @@ function EditSheet({
             </label>
 
             <p className="mt-4 font-mono text-[12.5px] text-muted">
-              Progress comes from its actions: {kr ? `${krCounts(kr).done} of ${krCounts(kr).total} done` : ""}.
+              Progress comes from its key initiatives: {kr ? `${krCounts(kr).done} of ${krCounts(kr).total} done` : ""}.
             </p>
           </>
         )}
@@ -995,8 +995,8 @@ function EditSheet({
           <div className="mt-5 border-t border-rule pt-4">
             <p className="text-[12px] leading-relaxed text-muted">
               {kr && kr.actions.length > 0
-                ? `Deleting this goal also removes its ${kr.actions.length} ${kr.actions.length === 1 ? "action" : "actions"}.`
-                : "This goal has no actions."}
+                ? `Deleting this goal also removes its ${kr.actions.length} ${kr.actions.length === 1 ? "key initiative" : "key initiatives"}.`
+                : "This goal has no key initiatives."}
             </p>
             <button
               type="button"
@@ -1026,7 +1026,7 @@ function EditSheet({
               Deleting this objective also removes its {objective.keyResults.length}{" "}
               {objective.keyResults.length === 1 ? "key result" : "key results"} and{" "}
               {objectiveActionCount}{" "}
-              {objectiveActionCount === 1 ? "action" : "actions"}.
+              {objectiveActionCount === 1 ? "key initiative" : "key initiatives"}.
             </p>
             <button
               type="button"
@@ -1117,7 +1117,7 @@ export function MobilePlanner({ onAdd }: { onAdd: (kind: AddKind) => void }) {
     select({ type: "action", id: entry.action.id, objectiveId: entry.objective?.id });
 
   const addObjective = () => {
-    if (doc.objectives.length >= 3) return;
+    if (doc.objectives.length >= 4) return;
     const id = crypto.randomUUID();
     const color = COLOR_ORDER[doc.objectives.length % COLOR_ORDER.length];
     update((draft) => {
@@ -1266,7 +1266,12 @@ export function MobilePlanner({ onAdd }: { onAdd: (kind: AddKind) => void }) {
             <div className="mt-2 divide-y divide-rule/60">
               {(
                 [
-                  ["action", "Action", "Dated work that moves a key result", Check],
+                  [
+                    "action",
+                    "Key Initiative",
+                    "Work that moves a key result",
+                    Check,
+                  ],
                   ["milestone", "Milestone", "A date that matters", Flag],
                   ["fixed", "Fixed date", "Fair, shutdown, holiday", Diamond],
                 ] as const

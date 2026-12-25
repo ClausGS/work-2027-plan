@@ -218,7 +218,7 @@ export function Sidebar({
           <input
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Find an action"
+            placeholder="Find an initiative"
             className="h-8 w-full rounded-[2px] border border-rule bg-paper/50 pl-8 pr-2 text-[12px] placeholder:text-muted/70 focus:border-ink/30 focus:bg-sheet focus:outline-none"
           />
         </label>
@@ -309,7 +309,7 @@ export function Sidebar({
             {doc.objectives.length === 0 ? (
               <div className="mx-3 mt-1 border border-dashed border-rule px-3 py-3">
                 <p className="text-[11.5px] leading-relaxed text-muted">
-                  Three objectives land here in January. The setup work is on the timeline.
+                  Objectives land here in January. The setup work is on the timeline.
                 </p>
                 <button
                   type="button"
@@ -392,7 +392,7 @@ export function Sidebar({
                                     {kr.title || "Untitled key result"}
                                   </span>
                                   <span className="font-mono text-[9px] text-muted">
-                                    {krCounts(kr).done}/{krCounts(kr).total} actions · {Math.round(value)}%
+                                    {krCounts(kr).done}/{krCounts(kr).total} initiatives · {Math.round(value)}%
                                   </span>
                                 </button>
                               </div>

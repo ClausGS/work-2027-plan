@@ -893,7 +893,7 @@ export function Timeline() {
                         <div className="mt-0.5 flex items-center gap-1.5">
                           <Progress value={value} color={palette.base} className="max-w-[120px]" />
                           <span className="shrink-0 font-mono text-[9px] text-muted">
-                            {krCounts(row.kr).done}/{krCounts(row.kr).total} actions
+                            {krCounts(row.kr).done}/{krCounts(row.kr).total} initiatives
                           </span>
                         </div>
                       </div>
@@ -934,7 +934,7 @@ export function Timeline() {
                           row.action.status === "done" && "done-strike text-muted",
                         )}
                       >
-                        {row.action.title || "Untitled action"}
+                        {row.action.title || "Untitled initiative"}
                       </span>
                     </div>
                     <div className="relative shrink-0" style={{ width: contentWidth }}>
@@ -947,7 +947,7 @@ export function Timeline() {
                         selected={selection?.type === "action" && selection.id === row.action.id}
                         tone={tone}
                         status={row.action.status}
-                        label={row.action.title || "Untitled action"}
+                        label={row.action.title || "Untitled initiative"}
                         meta={formatRange(row.action.start, row.action.end)}
                         onSelect={() =>
                           select({

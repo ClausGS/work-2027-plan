@@ -159,12 +159,12 @@ function summarize(doc) {
   );
   const krs = doc.objectives.reduce((sum, objective) => sum + objective.keyResults.length, 0);
   console.log(
-    `${doc.objectives.length} objectives · ${krs} key results · ${actions} actions · ${doc.milestones.length} milestones · ${doc.fixed.length} fixed dates`,
+    `${doc.objectives.length} objectives · ${krs} key results · ${actions} key initiatives · ${doc.milestones.length} milestones · ${doc.fixed.length} fixed dates`,
   );
   for (const objective of doc.objectives) {
     const count = objective.keyResults.reduce((sum, kr) => sum + kr.actions.length, 0);
     console.log(
-      `- ${objective.title} (Q${objective.quarter || "–"}) ${progress(objective)}% — ${objective.keyResults.length} KRs, ${count} actions`,
+      `- ${objective.title} (Q${objective.quarter || "–"}) ${progress(objective)}% — ${objective.keyResults.length} KRs, ${count} initiatives`,
     );
   }
 }

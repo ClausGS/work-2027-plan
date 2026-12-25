@@ -98,7 +98,7 @@ export function AddDialog({ kind, onClose }: { kind: AddKind | null; onClose: ()
       open={kind !== null}
       onClose={onClose}
       title={
-        kind === "action" ? "Add an action" : kind === "milestone" ? "Add a milestone" : "Add a fixed date"
+        kind === "action" ? "Add a key initiative" : kind === "milestone" ? "Add a milestone" : "Add a fixed date"
       }
       description={
         kind === "action"

@@ -18,7 +18,7 @@ export function OkrView() {
   const update = usePlan((state) => state.update);
 
   const addObjective = () => {
-    if (doc.objectives.length >= 3) return;
+    if (doc.objectives.length >= 4) return;
     const color = COLOR_ORDER[doc.objectives.length % COLOR_ORDER.length];
     update((draft) => {
       draft.objectives.push({
@@ -38,18 +38,18 @@ export function OkrView() {
           <div>
             <h1 className="text-[24px] font-semibold leading-none tracking-[-0.03em]">Objectives</h1>
             <p className="mt-2 max-w-[62ch] text-[12.5px] leading-relaxed text-muted">
-              Three objectives, three key results each. Lead with one per quarter and keep the
-              other two sustaining. If a key result cannot be counted, it is an activity.
+              Each objective holds the key results that prove it. Lead with one per quarter and
+              keep the others sustaining. If a key result cannot be counted, it is not a key result.
             </p>
           </div>
           <div className="flex items-center gap-3">
-            <span className="font-mono text-[10.5px] text-muted">{doc.objectives.length}/3</span>
+            <span className="font-mono text-[10.5px] text-muted">{doc.objectives.length}/4</span>
             <Button
               variant="primary"
               size="sm"
               onClick={addObjective}
-              disabled={doc.objectives.length >= 3}
-              title={doc.objectives.length >= 3 ? "Three is the ceiling" : "Add an objective"}
+              disabled={doc.objectives.length >= 4}
+              title={doc.objectives.length >= 4 ? "Four is the ceiling" : "Add an objective"}
             >
               <Plus size={14} /> Add objective
             </Button>
@@ -61,12 +61,12 @@ export function OkrView() {
             <div>
               <p className="font-mono text-[10.5px] text-muted">January · weeks 1–2</p>
               <h2 className="mt-3 max-w-[24ch] text-[28px] font-semibold leading-[1.12] tracking-[-0.035em]">
-                The year is waiting for three sentences that matter.
+                The year is waiting for the outcomes that matter.
               </h2>
               <p className="mt-4 max-w-[52ch] text-[13px] leading-relaxed text-muted">
                 Your job description and OKRs are being settled in the first two weeks of January.
-                When they land, write one objective per column, give each three measurable key
-                results, and schedule the actions that move them.
+                When they land, write one objective per column, give each measurable key results,
+                and schedule the key initiatives that move them.
               </p>
               <Button variant="primary" className="mt-6" onClick={addObjective}>
                 <Plus size={14} /> Add the first objective
@@ -74,7 +74,7 @@ export function OkrView() {
             </div>
             <div className="border-l border-rule pl-5">
               <p className="text-[10.5px] font-medium tracking-[0.02em] text-muted">
-                How the three connect
+                How the pieces connect
               </p>
               <ol className="mt-3 space-y-3 text-[12px] leading-relaxed text-muted">
                 <li>
@@ -86,21 +86,21 @@ export function OkrView() {
                   that prove it happened.
                 </li>
                 <li>
-                  <span className="font-medium text-ink">Action</span> — the dated work on the
-                  timeline that moves the number.
+                  <span className="font-medium text-ink">Key initiative</span> — the dated work on
+                  the timeline that moves the number.
                 </li>
               </ol>
             </div>
           </div>
         ) : (
-          <div className="mt-7 grid grid-cols-1 gap-y-10 min-[1120px]:grid-cols-3 min-[1120px]:gap-x-8">
+          <div className="mt-7 grid grid-cols-1 gap-y-10 min-[1120px]:grid-cols-2 min-[1500px]:grid-cols-4 min-[1120px]:gap-x-8">
             {doc.objectives.map((objective) => (
               <ObjectiveColumn key={objective.id} objective={objective} docYear={doc.year} />
             ))}
-            {Array.from({ length: Math.max(0, 3 - doc.objectives.length) }).map((_, index) => (
+            {Array.from({ length: Math.max(0, 4 - doc.objectives.length) }).map((_, index) => (
               <section
                 key={`slot-${index}`}
-                className="border-t border-dashed border-rule pt-4 min-[1120px]:border-l min-[1120px]:border-l-rule min-[1120px]:pl-8"
+                className="border-t border-dashed border-rule pt-4"
               >
                 <span className="font-mono text-[9.5px] text-muted">open slot</span>
                 <button
@@ -125,10 +125,7 @@ function ObjectiveColumn({ objective, docYear }: { objective: Objective; docYear
   const progress = objectiveProgress(objective);
 
   return (
-    <section
-      className="min-[1120px]:border-l min-[1120px]:border-rule min-[1120px]:pl-8 min-[1120px]:first:border-l-0 min-[1120px]:first:pl-0"
-      style={{ borderTop: `3px solid ${palette.base}` }}
-    >
+    <section style={{ borderTop: `3px solid ${palette.base}` }}>
       <div className="flex items-center gap-2 pt-3">
         <div className="flex items-center gap-1" aria-label="Objective colour">
           {COLOR_ORDER.map((color: ColorKey) => (
@@ -285,8 +282,8 @@ function KeyResultBlock({
         <div className="min-w-0 flex-1">
           <span className="mb-0.5 block font-mono text-[8.5px] text-muted">
             {kr.actions.length === 0
-              ? "no actions yet"
-              : `${kr.actions.filter((action) => action.status === "done").length} of ${kr.actions.length} actions done`}
+              ? "no key initiatives yet"
+              : `${kr.actions.filter((action) => action.status === "done").length} of ${kr.actions.length} key initiatives done`}
           </span>
           <div className="flex h-7 items-center gap-2">
             <Progress value={value} color={palette.base} />
@@ -338,7 +335,7 @@ function KeyResultBlock({
               <AutoTextarea
                 value={action.title}
                 minRows={1}
-                aria-label="Action title"
+                aria-label="Key initiative title"
                 onChange={(event) =>
                   patchKr((item) => {
                     const target = item.actions.find((a) => a.id === action.id);
@@ -351,7 +348,7 @@ function KeyResultBlock({
                 <input
                   type="date"
                   value={action.start}
-                  aria-label="Action start"
+                  aria-label="Key initiative start"
                   onChange={(event) =>
                     patchKr((item) => {
                       const target = item.actions.find((a) => a.id === action.id);
@@ -367,7 +364,7 @@ function KeyResultBlock({
                 <input
                   type="date"
                   value={action.end}
-                  aria-label="Action end"
+                  aria-label="Key initiative end"
                   onChange={(event) =>
                     patchKr((item) => {
                       const target = item.actions.find((a) => a.id === action.id);
@@ -384,7 +381,7 @@ function KeyResultBlock({
 
             <select
               value={action.status}
-              aria-label="Action status"
+              aria-label="Key initiative status"
               onChange={(event) =>
                 patchKr((item) => {
                   const target = item.actions.find((a) => a.id === action.id);
@@ -403,7 +400,7 @@ function KeyResultBlock({
 
             <button
               type="button"
-              aria-label="Remove action"
+              aria-label="Remove key initiative"
               onClick={() =>
                 patchKr((item) => {
                   item.actions = item.actions.filter((a) => a.id !== action.id);
@@ -436,7 +433,7 @@ function KeyResultBlock({
           }}
           className="mt-2 inline-flex items-center gap-1 text-[10.5px] text-muted hover:text-ink"
         >
-          <Plus size={11} /> Add action
+          <Plus size={11} /> Add key initiative
         </button>
       </div>
     </div>

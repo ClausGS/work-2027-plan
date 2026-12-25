@@ -104,7 +104,8 @@ export function CapacityView() {
                     className="text-right font-mono text-[9.5px] text-muted"
                     style={{ whiteSpace: "nowrap" }}
                   >
-                    {quarter.scheduled} {quarter.scheduled === 1 ? "action" : "actions"} ·{" "}
+                    {quarter.scheduled}{" "}
+                    {quarter.scheduled === 1 ? "initiative" : "initiatives"} ·{" "}
                     {quarter.milestones.length}{" "}
                     {quarter.milestones.length === 1 ? "milestone" : "milestones"}
                   </span>
