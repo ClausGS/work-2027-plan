@@ -390,6 +390,19 @@ function PlanView({
   if (bau.length) groupIds.push("bau");
   const allCollapsed = groupIds.every((id) => collapsed.includes(id));
 
+  function toggleSection(id: string) {
+    setCollapsed((ids) =>
+      ids.includes(id) ? ids.filter((key) => key !== id) : [...ids, id],
+    );
+  }
+
+  function toggleAll() {
+    const resultIds = objectiveGroups.flatMap(({ objective }) =>
+      objective.keyResults.map((kr) => `kr:${kr.id}`),
+    );
+    setCollapsed(allCollapsed ? [] : [...groupIds, ...resultIds]);
+  }
+
   function renderAction(entry: Entry) {
     return (
       <ActionRow
@@ -410,13 +423,9 @@ function PlanView({
         <button
           type="button"
           aria-expanded={expanded}
-          onClick={() =>
-            setCollapsed((ids) =>
-              ids.includes(id) ? ids.filter((key) => key !== id) : [...ids, id],
-            )
-          }
-          className="flex min-h-12 w-full items-center gap-2 border-b border-rule px-4 py-2.5 text-left"
-          style={{ borderLeft: `3px solid ${color}` }}
+          onClick={() => toggleSection(id)}
+          className="flex min-h-12 w-full items-center gap-2 border-t-[3px] border-b border-rule px-4 py-2.5 text-left"
+          style={{ borderTopColor: color }}
         >
           <span className="min-w-0 flex-1 wrap-anywhere text-[18px] font-bold leading-tight">
             {title}
@@ -449,7 +458,7 @@ function PlanView({
             <button
               type="button"
               className="-my-1 flex min-h-11 items-center gap-1.5 text-[13px] font-medium text-ink/80"
-              onClick={() => setCollapsed(allCollapsed ? [] : groupIds)}
+              onClick={toggleAll}
             >
               {allCollapsed ? <ChevronsUpDown size={16} /> : <ChevronsDownUp size={16} />}
               {allCollapsed ? "Expand all" : "Collapse all"}
@@ -566,17 +575,28 @@ function PlanView({
                 {!collapsed.includes(objective.id) && objective.keyResults.map((kr) => {
                   const krEntries = actions.filter((entry) => entry.kr?.id === kr.id);
                   if (krEntries.length === 0) return null;
+                  const resultId = `kr:${kr.id}`;
+                  const expanded = !collapsed.includes(resultId);
+                  const counts = krCounts(kr);
                   return (
-                    <div key={kr.id} className="border-b border-rule last:border-b-0">
-                      <div className="flex items-baseline gap-3 px-4 pt-3 pb-1">
-                        <h3 className="min-w-0 flex-1 text-[16px] font-semibold leading-snug text-balance wrap-anywhere">
-                          {kr.title}
-                        </h3>
-                        <span className="shrink-0 font-mono text-[12.5px] text-muted">
-                          {krCounts(kr).done}/{krCounts(kr).total}
-                        </span>
-                      </div>
-                      {krEntries.map(renderAction)}
+                    <div key={kr.id} className="border-b border-ink/20 last:border-b-0">
+                      <h3>
+                        <button
+                          type="button"
+                          aria-expanded={expanded}
+                          onClick={() => toggleSection(resultId)}
+                          className="flex min-h-11 w-full items-center gap-2 px-4 py-2.5 text-left"
+                        >
+                          <span className="min-w-0 flex-1 text-[16px] font-semibold leading-snug text-balance wrap-anywhere">
+                            {kr.title || "Untitled key result"}
+                          </span>
+                          <span className="shrink-0 font-mono text-[12.5px] text-muted">
+                            {counts.done}/{counts.total}
+                          </span>
+                          {expanded ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+                        </button>
+                      </h3>
+                      {expanded && krEntries.map(renderAction)}
                     </div>
                   );
                 })}
