@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 import clsx from "clsx";
 import { usePlan } from "@/lib/store";
-import { COLOR_ORDER, OBJECTIVE_COLORS } from "@/lib/colors";
+import { COLOR_ORDER, OBJECTIVE_COLORS, STATUS } from "@/lib/colors";
 import { krCounts, krProgress, objectiveProgress } from "@/lib/rows";
 import {
   addDays,
@@ -104,15 +104,19 @@ function ActionRow({
   const color = objective ? OBJECTIVE_COLORS[objective.color].base : "#53666E";
 
   return (
-    <div className="flex items-start gap-2.5 border-b border-rule/50 px-4 py-3 last:border-b-0">
+    <div
+      className="flex items-start gap-2.5 border-b border-rule/50 px-4 py-3 last:border-b-0"
+      style={done ? { backgroundColor: STATUS.done.soft, color: OBJECTIVE_COLORS.moss.deep } : undefined}
+    >
       <button
         type="button"
         onClick={onToggle}
         aria-label={done ? `Mark ${action.title} not done` : `Mark ${action.title} done`}
         className={clsx(
           "mt-[1px] flex size-[20px] shrink-0 items-center justify-center rounded-[2px] border transition-colors",
-          done ? "border-ink bg-ink text-sheet" : "border-ink/25 bg-sheet active:border-ink/60",
+          done ? "border-transparent text-sheet" : "border-ink/25 bg-sheet active:border-ink/60",
         )}
+        style={{ backgroundColor: done ? STATUS.done.color : undefined }}
       >
         {done ? <Check size={13} strokeWidth={3} /> : null}
       </button>
@@ -121,7 +125,7 @@ function ActionRow({
         <span
           className={clsx(
             "block text-[17px] leading-[1.35]",
-            done && "done-strike text-muted",
+            done && "done-strike",
           )}
         >
           {action.title || "Untitled action"}
@@ -344,8 +348,8 @@ function PlanView({
   toggleAction: (entry: Entry) => void;
 }) {
   const today = todayIso();
-  const [mode, setMode] = useState<PlanMode>("date");
-  const [filter, setFilter] = useState<Filter>("open");
+  const [mode, setMode] = useState<PlanMode>("objective");
+  const [filter, setFilter] = useState<Filter>("all");
   const [query, setQuery] = useState("");
   const needle = query.trim().toLowerCase();
 
@@ -356,6 +360,11 @@ function PlanView({
     const haystack = `${entry.action.title} ${entry.objective?.title ?? "business as usual"} ${entry.kr?.title ?? ""}`;
     return haystack.toLowerCase().includes(needle);
   });
+
+  if (mode === "objective") {
+    // Keep the original order within each group of open or completed actions.
+    visible.sort((a, b) => Number(a.action.status === "done") - Number(b.action.status === "done"));
+  }
 
   const months = monthNames();
   const groups = months
