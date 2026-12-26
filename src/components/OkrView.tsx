@@ -45,7 +45,9 @@ export function OkrView() {
   const update = usePlan((state) => state.update);
   const select = usePlan((state) => state.select);
 
-  const [collapsed, setCollapsed] = useState<string[]>([]);
+  const [closedCompanies, setClosedCompanies] = useState<string[]>([]);
+  const [openObjectives, setOpenObjectives] = useState<string[]>([]);
+  const [closedKrs, setClosedKrs] = useState<string[]>([]);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
   const [menu, setMenu] = useState<string | null>(null);
@@ -73,8 +75,11 @@ export function OkrView() {
   const needle = query.trim().toLowerCase();
   const filtering = filter !== "all" || Boolean(needle);
 
-  const toggle = (key: string) =>
-    setCollapsed((keys) =>
+  const toggleIn = (
+    setter: React.Dispatch<React.SetStateAction<string[]>>,
+    key: string,
+  ) =>
+    setter((keys) =>
       keys.includes(key) ? keys.filter((item) => item !== key) : [...keys, key],
     );
 
@@ -227,8 +232,7 @@ export function OkrView() {
 
         {groups.map(({ company, objectives }) => {
           const palette = COMPANY_COLORS[company.color];
-          const companyKey = `company:${company.id}`;
-          const companyOpen = !collapsed.includes(companyKey);
+          const companyOpen = !closedCompanies.includes(company.id);
           const editableCompany = company.id !== "unassigned" && isAdmin;
           return (
             <section
@@ -240,7 +244,7 @@ export function OkrView() {
                 <button
                   type="button"
                   aria-expanded={companyOpen}
-                  onClick={() => toggle(companyKey)}
+                  onClick={() => toggleIn(setClosedCompanies, company.id)}
                   className="flex min-w-0 flex-1 items-center gap-2 px-4 py-2.5 text-left"
                 >
                   <span className="shrink-0" style={{ color: palette.deep }}>
@@ -280,29 +284,10 @@ export function OkrView() {
                 ) : null}
               </div>
 
-              {companyOpen && (company.keyResults ?? []).length > 0 ? (
-                <div className="border-t border-rule/40 px-4 py-2">
-                  <p className="font-mono text-[9px] uppercase tracking-[0.04em] text-muted">
-                    company key results
-                  </p>
-                  <ul className="mt-1 space-y-0.5">
-                    {(company.keyResults ?? []).map((kr, index) => (
-                      <li key={kr.id} className="flex gap-2 text-[12.5px] leading-snug">
-                        <span className="w-3 shrink-0 font-mono text-[10px] text-muted">
-                          {index + 1}
-                        </span>
-                        <span>{kr.title}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ) : null}
-
               {companyOpen ? (
                 <div>
                   {objectives.map((objective) => {
-                    const teamKey = `team:${objective.id}`;
-                    const teamOpen = !collapsed.includes(teamKey);
+                    const teamOpen = openObjectives.includes(objective.id);
                     const progress = objectiveProgress(objective);
                     const editable = canEditDepartment(role, objective.departmentId);
                     const krs = objective.keyResults.filter(
@@ -317,7 +302,7 @@ export function OkrView() {
                           <button
                             type="button"
                             aria-expanded={teamOpen}
-                            onClick={() => toggle(teamKey)}
+                            onClick={() => toggleIn(setOpenObjectives, objective.id)}
                             className="flex min-w-0 flex-1 items-center gap-2 px-4 py-2.5 text-left"
                           >
                             <span className="shrink-0 text-muted">
@@ -362,8 +347,7 @@ export function OkrView() {
 
                         {teamOpen
                           ? krs.map((kr) => {
-                              const krKey = `kr:${kr.id}`;
-                              const krOpen = !collapsed.includes(krKey);
+                              const krOpen = !closedKrs.includes(kr.id);
                               const counts = krCounts(kr);
                               const actions = kr.actions.filter(
                                 (action) => !filtering || matches(action, filter, needle),
@@ -377,7 +361,7 @@ export function OkrView() {
                                     <button
                                       type="button"
                                       aria-expanded={krOpen}
-                                      onClick={() => toggle(krKey)}
+                                      onClick={() => toggleIn(setClosedKrs, kr.id)}
                                       className="flex min-w-0 flex-1 items-center gap-2 px-4 py-2 text-left"
                                     >
                                       <span className="shrink-0 text-muted">

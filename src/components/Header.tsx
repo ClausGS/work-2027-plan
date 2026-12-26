@@ -55,6 +55,7 @@ function SyncBadge() {
 export function Header({ onOpenSidebar }: { onOpenSidebar: () => void }) {
   const view = usePlan((state) => state.view);
   const setView = usePlan((state) => state.setView);
+  const setActiveDepartment = usePlan((state) => state.setActiveDepartment);
   const role = usePlan((state) => state.role);
   const isAdmin = role?.kind === "admin";
 
@@ -82,7 +83,10 @@ export function Header({ onOpenSidebar }: { onOpenSidebar: () => void }) {
           <button
             key={item.id}
             type="button"
-            onClick={() => setView(item.id)}
+            onClick={() => {
+              if (item.id === "okrs" && isAdmin) setActiveDepartment(null);
+              setView(item.id);
+            }}
             aria-current={view === item.id ? "page" : undefined}
             className={clsx(
               "relative -mb-px border-b-2 px-2.5 text-[12.5px] transition-colors md:px-3",
