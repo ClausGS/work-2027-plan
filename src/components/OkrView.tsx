@@ -14,7 +14,11 @@ import clsx from "clsx";
 import { usePlan } from "@/lib/store";
 import { COMPANY_COLORS, COMPANY_COLOR_ORDER } from "@/lib/colors";
 import { getCompanyGroups } from "@/lib/companies";
-import { canEditDepartment, filterDocByDepartment } from "@/lib/departments";
+import {
+  canEditDepartment,
+  filterDocByDepartment,
+  findDepartment,
+} from "@/lib/departments";
 import { krCounts, objectiveProgress } from "@/lib/rows";
 import { addDays, formatDayMonth, todayIso } from "@/lib/date";
 import type {
@@ -47,14 +51,22 @@ export function OkrView() {
   const [companyEditor, setCompanyEditor] = useState<CompanyObjective | "new" | null>(null);
   const [objectiveEditor, setObjectiveEditor] = useState<string | null>(null);
   const [krEditor, setKrEditor] = useState<{ objectiveId: string; krId: string } | null>(null);
+  const [companyPicker, setCompanyPicker] = useState(false);
 
   const doc = useMemo(
     () => filterDocByDepartment(storedDoc, activeDepartment),
     [storedDoc, activeDepartment],
   );
-  const groups = getCompanyGroups(doc, { hideEmpty: Boolean(activeDepartment) });
+  const department = findDepartment(doc, activeDepartment ?? undefined);
+  const groups = getCompanyGroups(doc, {
+    hideEmpty: Boolean(activeDepartment),
+    keep: department?.companyIds,
+  });
   const isAdmin = role?.kind === "admin";
   const canAdd = isAdmin || canEditDepartment(role, activeDepartment ?? undefined);
+  const availableCompanies = (doc.companyObjectives ?? []).filter(
+    (company) => !(department?.companyIds ?? []).includes(company.id),
+  );
   const needle = query.trim().toLowerCase();
   const filtering = filter !== "all" || Boolean(needle);
 
@@ -110,6 +122,19 @@ export function OkrView() {
       });
     });
     select({ type: "action", id, objectiveId });
+  };
+
+  const addCompanyToDepartment = (companyId: string) => {
+    if (!activeDepartment) return;
+    update((draft) => {
+      const item = (draft.departments ?? []).find(
+        (entry) => entry.id === activeDepartment,
+      );
+      if (!item) return;
+      item.companyIds ??= [];
+      if (!item.companyIds.includes(companyId)) item.companyIds.push(companyId);
+    });
+    setCompanyPicker(false);
   };
 
   const toggleAction = (objectiveId: string, actionId: string) => {
@@ -506,7 +531,17 @@ export function OkrView() {
           );
         })}
 
-        {isAdmin ? (
+        {activeDepartment && canAdd ? (
+          <button
+            type="button"
+            onClick={() => setCompanyPicker(true)}
+            className="mt-8 flex items-center gap-1.5 border-t border-dashed border-rule py-3 text-[12.5px] text-muted hover:text-ink"
+          >
+            <Plus size={13} /> Add company objective to {department?.name ?? "this department"}
+          </button>
+        ) : null}
+
+        {isAdmin && !activeDepartment ? (
           <button
             type="button"
             onClick={() => setCompanyEditor("new")}
@@ -516,6 +551,43 @@ export function OkrView() {
           </button>
         ) : null}
       </div>
+
+      {companyPicker ? (
+        <Dialog
+          open
+          onClose={() => setCompanyPicker(false)}
+          title="Add company objective"
+          description="Choose from the company objectives the CEO has set. Department objectives are added afterwards."
+        >
+          {availableCompanies.length === 0 ? (
+            <p className="py-3 text-[13px] text-muted">
+              Every company objective is already in this department.
+            </p>
+          ) : (
+            <div className="divide-y divide-rule/70 border-y border-rule/70">
+              {availableCompanies.map((company) => (
+                <button
+                  key={company.id}
+                  type="button"
+                  onClick={() => addCompanyToDepartment(company.id)}
+                  className="flex w-full items-center gap-3 py-3 text-left hover:bg-paper"
+                >
+                  <span
+                    className="size-3 shrink-0 rounded-[2px]"
+                    style={{ backgroundColor: COMPANY_COLORS[company.color].base }}
+                  />
+                  <span className="min-w-0 flex-1 truncate text-[14px] font-medium">
+                    {company.title}
+                  </span>
+                  <span className="shrink-0 font-mono text-[11px] text-muted">
+                    {doc.objectives.filter((o) => o.companyId === company.id).length} dept
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+        </Dialog>
+      ) : null}
 
       {companyEditor ? (
         <CompanyDialog

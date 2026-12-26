@@ -26,7 +26,12 @@ import {
 } from "@/lib/colors";
 import { getCompanyGroups, objectivePalette } from "@/lib/companies";
 import { DepartmentSwitcher, DepartmentsPage } from "./Departments";
-import { canEditDepartment, departmentOf, filterDocByDepartment } from "@/lib/departments";
+import {
+  canEditDepartment,
+  departmentOf,
+  filterDocByDepartment,
+  findDepartment,
+} from "@/lib/departments";
 import { krCounts, objectiveProgress } from "@/lib/rows";
 import {
   addDays,
@@ -432,12 +437,15 @@ function TreeView({
 }) {
   const role = usePlan((state) => state.role);
   const activeDepartment = usePlan((state) => state.activeDepartment);
+  const update = usePlan((state) => state.update);
   const isAdmin = role?.kind === "admin";
   const today = todayIso();
   const [filter, setFilter] = useState<Filter>("all");
   const [query, setQuery] = useState("");
   const [collapsed, setCollapsed] = useState<string[]>([]);
   const [menu, setMenu] = useState<TreeMenuTarget | null>(null);
+  const [companyPicker, setCompanyPicker] = useState(false);
+  const department = findDepartment(doc, activeDepartment ?? undefined);
   const needle = query.trim().toLowerCase();
   const filtering = filter !== "all" || Boolean(needle);
   const companies = doc.companyObjectives ?? [];
@@ -463,6 +471,19 @@ function TreeView({
     setCollapsed((keys) =>
       keys.includes(key) ? keys.filter((item) => item !== key) : [...keys, key],
     );
+
+  const addCompanyToDepartment = (companyId: string) => {
+    if (!activeDepartment) return;
+    update((draft) => {
+      const item = (draft.departments ?? []).find(
+        (entry) => entry.id === activeDepartment,
+      );
+      if (!item) return;
+      item.companyIds ??= [];
+      if (!item.companyIds.includes(companyId)) item.companyIds.push(companyId);
+    });
+    setCompanyPicker(false);
+  };
 
   const menuActions = (target: TreeMenuTarget): TreeMenuAction[] => {
     if (target.kind === "company") {
@@ -523,7 +544,10 @@ function TreeView({
     ];
   };
 
-  const groups = getCompanyGroups(doc, { hideEmpty: Boolean(activeDepartment) })
+  const groups = getCompanyGroups(doc, {
+    hideEmpty: Boolean(activeDepartment),
+    keep: department?.companyIds,
+  })
     .map((group) => ({
       company: group.company,
       teams: group.objectives
@@ -829,7 +853,17 @@ function TreeView({
         })
       )}
 
-      {isAdmin ? (
+      {activeDepartment && canEditDepartment(role, activeDepartment) ? (
+        <button
+          type="button"
+          onClick={() => setCompanyPicker(true)}
+          className="mx-4 mt-8 flex w-[calc(100%-2rem)] items-center gap-1.5 border-t border-dashed border-rule pt-3 pb-1 text-[12.5px] text-muted active:text-ink"
+        >
+          <Plus size={13} /> Add company objective
+        </button>
+      ) : null}
+
+      {isAdmin && !activeDepartment ? (
         <button
           type="button"
           onClick={onAddCompany}
@@ -837,6 +871,65 @@ function TreeView({
         >
           <Plus size={13} /> New company objective
         </button>
+      ) : null}
+
+      {companyPicker ? (
+        <div
+          className="fixed inset-0 z-50 flex flex-col justify-end bg-ink/25"
+          onClick={() => setCompanyPicker(false)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Add company objective"
+            className="max-h-[85%] overflow-y-auto rounded-t-[10px] border-t border-rule bg-sheet px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-2.5"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="mx-auto h-1 w-9 rounded-full bg-rule" />
+            <p className="mt-4 text-[13px] font-medium text-muted">Add company objective</p>
+            <p className="mt-1 text-[12px] leading-relaxed text-muted">
+              Choose from the objectives the CEO has set. Department objectives are added
+              afterwards.
+            </p>
+            <div className="mt-3 divide-y divide-rule/60">
+              {(companies).filter(
+                (company) => !(department?.companyIds ?? []).includes(company.id),
+              ).length === 0 ? (
+                <p className="py-3 text-[13px] text-muted">
+                  Every company objective is already in this department.
+                </p>
+              ) : (
+                companies
+                  .filter(
+                    (company) => !(department?.companyIds ?? []).includes(company.id),
+                  )
+                  .map((company) => (
+                    <button
+                      key={company.id}
+                      type="button"
+                      onClick={() => addCompanyToDepartment(company.id)}
+                      className="flex w-full items-center gap-3 py-3.5 text-left"
+                    >
+                      <span
+                        className="size-3 shrink-0 rounded-[2px]"
+                        style={{ backgroundColor: COMPANY_COLORS[company.color].base }}
+                      />
+                      <span className="min-w-0 flex-1 text-[15px] font-medium">
+                        {company.title}
+                      </span>
+                    </button>
+                  ))
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => setCompanyPicker(false)}
+              className="mt-2 h-10 w-full rounded-[2px] border border-rule text-[14px] text-muted"
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
       ) : null}
 
       {menu ? (

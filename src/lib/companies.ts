@@ -28,7 +28,7 @@ export function objectivePalette(
 
 export function getCompanyGroups(
   doc: PlanDoc,
-  options?: { hideEmpty?: boolean },
+  options?: { hideEmpty?: boolean; keep?: string[] },
 ): CompanyGroup[] {
   const companies = doc.companyObjectives ?? [];
   const groups: CompanyGroup[] = companies.map((company) => ({
@@ -45,5 +45,8 @@ export function getCompanyGroups(
   }
 
   if (!options?.hideEmpty) return groups;
-  return groups.filter((group) => group.objectives.length > 0);
+  const keep = new Set(options.keep ?? []);
+  return groups.filter(
+    (group) => group.objectives.length > 0 || keep.has(group.company.id),
+  );
 }

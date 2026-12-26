@@ -35,7 +35,6 @@ function withinScope(current: PlanDoc, next: PlanDoc, departmentId: string): boo
     "year",
     "title",
     "companyObjectives",
-    "departments",
     "milestones",
     "fixed",
     "settings",
@@ -43,6 +42,23 @@ function withinScope(current: PlanDoc, next: PlanDoc, departmentId: string): boo
   for (const key of shared) {
     if (JSON.stringify(current[key]) !== JSON.stringify(next[key])) return false;
   }
+
+  // A department may only change which company objectives it follows; every
+  // other field of the department record stays under admin control.
+  const withoutOwnCompanyList = (doc: PlanDoc) =>
+    (doc.departments ?? []).map((department) =>
+      department.id === departmentId ? { ...department, companyIds: undefined } : department,
+    );
+  if (
+    JSON.stringify(withoutOwnCompanyList(current)) !==
+    JSON.stringify(withoutOwnCompanyList(next))
+  ) {
+    return false;
+  }
+
+  const own = (next.departments ?? []).find((item) => item.id === departmentId);
+  const validCompanyIds = new Set((next.companyObjectives ?? []).map((item) => item.id));
+  if (own?.companyIds?.some((id) => !validCompanyIds.has(id))) return false;
 
   const mine = (objective: { departmentId?: string }) =>
     objective.departmentId === departmentId;

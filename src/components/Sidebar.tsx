@@ -16,7 +16,7 @@ import clsx from "clsx";
 import { usePlan } from "@/lib/store";
 import { COMPANY_COLORS, STATUS } from "@/lib/colors";
 import { getCompanyGroups, objectivePalette } from "@/lib/companies";
-import { filterDocByDepartment } from "@/lib/departments";
+import { filterDocByDepartment, findDepartment } from "@/lib/departments";
 import { actionBounds, krCounts, krProgress, objectiveProgress } from "@/lib/rows";
 import { formatRange, formatShort } from "@/lib/date";
 import type { Selection } from "@/lib/types";
@@ -123,8 +123,12 @@ export function Sidebar({
   const normalized = query.trim().toLowerCase();
   const collapsedSet = useMemo(() => new Set(collapsed), [collapsed]);
   const companyGroups = useMemo(
-    () => getCompanyGroups(doc, { hideEmpty: Boolean(activeDepartment) }),
-    [doc, activeDepartment],
+    () =>
+      getCompanyGroups(doc, {
+        hideEmpty: Boolean(activeDepartment),
+        keep: findDepartment(storedDoc, activeDepartment ?? undefined)?.companyIds,
+      }),
+    [doc, activeDepartment, storedDoc],
   );
   const treeKeys = useMemo(
     () =>
