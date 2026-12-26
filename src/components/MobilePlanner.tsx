@@ -29,6 +29,8 @@ import {
   STATUS,
 } from "@/lib/colors";
 import { getCompanyGroups, objectivePalette } from "@/lib/companies";
+import { DepartmentSwitcher } from "./Departments";
+import { canEditDepartment, departmentOf, filterDocByDepartment } from "@/lib/departments";
 import { krCounts, krProgress, objectiveProgress } from "@/lib/rows";
 import {
   addDays,
@@ -660,7 +662,7 @@ function PlanView({
                     </h2>
                   </div>
                   <span className="shrink-0 font-mono text-[11.5px] text-muted">
-                    {objectives.length} team{" "}
+                    {objectives.length} department{" "}
                     {objectives.length === 1 ? "objective" : "objectives"}
                   </span>
                   {companyExpanded ? (
@@ -771,6 +773,8 @@ function TreeView({
   onAddKeyResult: (objectiveId: string) => void;
   onAddAction: (objectiveId: string, krId: string) => void;
 }) {
+  const role = usePlan((state) => state.role);
+  const isAdmin = role?.kind === "admin";
   const today = todayIso();
   const [filter, setFilter] = useState<Filter>("all");
   const [query, setQuery] = useState("");
@@ -806,7 +810,7 @@ function TreeView({
     if (target.kind === "company") {
       return [
         {
-          label: "Add team objective",
+          label: "Add department objective",
           hint: "A new objective under this company",
           Icon: Plus,
           run: () => onAddObjective(target.companyId),
@@ -828,8 +832,8 @@ function TreeView({
           run: () => onAddKeyResult(target.objectiveId),
         },
         {
-          label: "Edit team objective",
-          hint: "Title, colour and company",
+          label: "Edit department objective",
+          hint: "Title, department and company",
           Icon: Pencil,
           run: () => onEditObjective(target.objectiveId),
         },
@@ -883,8 +887,8 @@ function TreeView({
       <div className="px-4 pt-5">
         <h1 className="text-[36px] font-semibold leading-none tracking-[-0.035em]">Tree</h1>
         <p className="mt-2 font-mono text-[13px] text-muted">
-          {companies.length} company · {doc.objectives.length} team · {treeEntries.length} key
-          initiatives
+          {companies.length} company · {doc.objectives.length} department ·{" "}
+          {treeEntries.length} key initiatives
         </p>
       </div>
 
@@ -990,7 +994,7 @@ function TreeView({
                     </h2>
                   </div>
                 </button>
-                {editableCompany ? (
+                {editableCompany && isAdmin ? (
                   <button
                     type="button"
                     onClick={() =>
@@ -1023,7 +1027,10 @@ function TreeView({
                             </span>
                             <div className="min-w-0 flex-1">
                               <div className="font-mono text-[10px] text-muted">
-                                team objective
+                                department objective
+                                {departmentOf(doc, objective)
+                                  ? ` · ${departmentOf(doc, objective)?.name}`
+                                  : ""}
                               </div>
                               <h3 className="mt-0.5 text-[19px] font-semibold leading-tight tracking-[-0.02em]">
                                 {objective.title || "Untitled objective"}
@@ -1033,20 +1040,22 @@ function TreeView({
                               {Math.round(progress)}%
                             </span>
                           </button>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setMenu({
-                                kind: "objective",
-                                objectiveId: objective.id,
-                                title: objective.title || "Untitled objective",
-                              })
-                            }
-                            aria-label={`Actions for ${objective.title || "untitled objective"}`}
-                            className="mr-2 shrink-0 p-1.5 text-muted active:text-ink"
-                          >
-                            <EllipsisVertical size={16} />
-                          </button>
+                          {canEditDepartment(role, objective.departmentId) ? (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setMenu({
+                                  kind: "objective",
+                                  objectiveId: objective.id,
+                                  title: objective.title || "Untitled objective",
+                                })
+                              }
+                              aria-label={`Actions for ${objective.title || "untitled objective"}`}
+                              className="mr-2 shrink-0 p-1.5 text-muted active:text-ink"
+                            >
+                              <EllipsisVertical size={16} />
+                            </button>
+                          ) : null}
                         </div>
 
                         {teamExpanded ? (
@@ -1083,21 +1092,23 @@ function TreeView({
                                         {counts.done}/{counts.total}
                                       </span>
                                     </button>
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        setMenu({
-                                          kind: "kr",
-                                          objectiveId: objective.id,
-                                          krId: kr.id,
-                                          title: kr.title || "Untitled key result",
-                                        })
-                                      }
-                                      aria-label={`Actions for ${kr.title || "untitled key result"}`}
-                                      className="mr-1.5 shrink-0 p-1.5 text-muted active:text-ink"
-                                    >
-                                      <EllipsisVertical size={15} />
-                                    </button>
+                                    {canEditDepartment(role, objective.departmentId) ? (
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          setMenu({
+                                            kind: "kr",
+                                            objectiveId: objective.id,
+                                            krId: kr.id,
+                                            title: kr.title || "Untitled key result",
+                                          })
+                                        }
+                                        aria-label={`Actions for ${kr.title || "untitled key result"}`}
+                                        className="mr-1.5 shrink-0 p-1.5 text-muted active:text-ink"
+                                      >
+                                        <EllipsisVertical size={15} />
+                                      </button>
+                                    ) : null}
                                   </div>
                                   {krExpanded ? (
                                     <>
@@ -1111,12 +1122,16 @@ function TreeView({
                                           color={companyPalette.base}
                                           onOpen={() => openAction(entry)}
                                           onToggle={() => toggleAction(entry)}
-                                          onMenu={() =>
-                                            setMenu({
-                                              kind: "action",
-                                              entry,
-                                              title: entry.action.title || "Untitled initiative",
-                                            })
+                                          onMenu={
+                                            canEditDepartment(role, objective.departmentId)
+                                              ? () =>
+                                                  setMenu({
+                                                    kind: "action",
+                                                    entry,
+                                                    title:
+                                                      entry.action.title || "Untitled initiative",
+                                                  })
+                                              : undefined
                                           }
                                         />
                                       ))}
@@ -1141,13 +1156,15 @@ function TreeView({
         })
       )}
 
-      <button
-        type="button"
-        onClick={onAddCompany}
-        className="mx-4 mt-8 flex w-[calc(100%-2rem)] items-center gap-1.5 border-t border-rule pt-3 pb-1 text-[12.5px] text-muted active:text-ink"
-      >
-        <Plus size={13} /> New company objective
-      </button>
+      {isAdmin ? (
+        <button
+          type="button"
+          onClick={onAddCompany}
+          className="mx-4 mt-8 flex w-[calc(100%-2rem)] items-center gap-1.5 border-t border-rule pt-3 pb-1 text-[12.5px] text-muted active:text-ink"
+        >
+          <Plus size={13} /> New company objective
+        </button>
+      ) : null}
 
       {menu ? (
         <div
@@ -1209,6 +1226,8 @@ function DatesView({
   openFixed: (fixed: FixedDate) => void;
   onAdd: (kind: AddKind) => void;
 }) {
+  const role = usePlan((state) => state.role);
+  const canAdd = role?.kind === "admin";
   const today = todayIso();
   const milestones = [...doc.milestones].sort((a, b) => a.date.localeCompare(b.date));
   const fixed = [...doc.fixed].sort((a, b) => a.start.localeCompare(b.start));
@@ -1227,14 +1246,16 @@ function DatesView({
         title="Milestones"
         meta={`${done} done`}
         action={
-          <button
-            type="button"
-            onClick={() => onAdd("milestone")}
-            aria-label="Add milestone"
-            className="p-1 text-muted active:text-ink"
-          >
-            <Plus size={15} />
-          </button>
+          canAdd ? (
+            <button
+              type="button"
+              onClick={() => onAdd("milestone")}
+              aria-label="Add milestone"
+              className="p-1 text-muted active:text-ink"
+            >
+              <Plus size={15} />
+            </button>
+          ) : undefined
         }
       >
         {milestones.length === 0 ? (
@@ -1256,14 +1277,16 @@ function DatesView({
         title="Fixed dates"
         meta={`${fixed.length}`}
         action={
-          <button
-            type="button"
-            onClick={() => onAdd("fixed")}
-            aria-label="Add fixed date"
-            className="p-1 text-muted active:text-ink"
-          >
-            <Plus size={15} />
-          </button>
+          canAdd ? (
+            <button
+              type="button"
+              onClick={() => onAdd("fixed")}
+              aria-label="Add fixed date"
+              className="p-1 text-muted active:text-ink"
+            >
+              <Plus size={15} />
+            </button>
+          ) : undefined
         }
       >
         {fixed.length === 0 ? (
@@ -1295,6 +1318,10 @@ function OkrsView({
   onAddKeyResult: (objectiveId: string) => void;
   onAddObjective: (companyId: string) => void;
 }) {
+  const role = usePlan((state) => state.role);
+  const activeDepartment = usePlan((state) => state.activeDepartment);
+  const isAdmin = role?.kind === "admin";
+  const canAdd = isAdmin || canEditDepartment(role, activeDepartment ?? undefined);
   const groups = getCompanyGroups(doc);
 
   return (
@@ -1302,7 +1329,7 @@ function OkrsView({
       <div className="px-4 pt-5">
         <h1 className="text-[36px] font-semibold leading-none tracking-[-0.035em]">OKRs</h1>
         <p className="mt-2 font-mono text-[13px] text-muted">
-          {doc.objectives.length} team objectives ·{" "}
+          {doc.objectives.length} department objectives ·{" "}
           {(doc.companyObjectives ?? []).length}{" "}
           {(doc.companyObjectives ?? []).length === 1
             ? "company objective"
@@ -1339,15 +1366,17 @@ function OkrsView({
                 {company.title}
               </h2>
               <span className="font-mono text-[11.5px] text-muted">
-                {objectives.length} team {objectives.length === 1 ? "objective" : "objectives"}
+                {objectives.length} department{" "}
+                {objectives.length === 1 ? "objective" : "objectives"}
               </span>
-              {editable ? (
+              {editable && isAdmin ? (
                 <Pencil size={13} className="ml-auto text-muted/50" />
               ) : null}
             </button>
 
             {objectives.map((objective) => {
               const progress = objectiveProgress(objective);
+              const editableObjective = canEditDepartment(role, objective.departmentId);
               return (
                 <div key={objective.id} className="mt-4">
                   <button
@@ -1357,11 +1386,16 @@ function OkrsView({
                   >
                     <div className="flex items-baseline justify-between gap-2">
                       <span className="font-mono text-[10px] text-muted">
-                        team objective
+                        department objective
+                        {departmentOf(doc, objective)
+                          ? ` · ${departmentOf(doc, objective)?.name}`
+                          : ""}
                       </span>
                       <span className="flex shrink-0 items-center gap-1.5 font-mono text-[12px] text-muted">
                         {Math.round(progress)}%
-                        <Pencil size={13} className="text-muted/50" />
+                        {editableObjective ? (
+                          <Pencil size={13} className="text-muted/50" />
+                        ) : null}
                       </span>
                     </div>
                     <h2 className="mt-1 text-[26px] font-semibold leading-tight tracking-[-0.02em]">
@@ -1389,7 +1423,9 @@ function OkrsView({
                             </span>
                             <span className="flex shrink-0 items-center gap-1.5 font-mono text-[12.5px] text-muted">
                               {Math.round(value)}%
-                              <Pencil size={12} className="text-muted/50" />
+                              {editableObjective ? (
+                                <Pencil size={12} className="text-muted/50" />
+                              ) : null}
                             </span>
                           </div>
                           <div className="mt-1.5 flex items-center gap-2">
@@ -1403,38 +1439,42 @@ function OkrsView({
                       );
                     })}
 
-                    <button
-                      type="button"
-                      onClick={() => onAddKeyResult(objective.id)}
-                      className="flex w-full items-center justify-center gap-1.5 border-t border-dashed border-rule py-3.5 text-[14px] text-muted active:bg-paper/60"
-                    >
-                      <Plus size={14} /> Add key result
-                    </button>
+                    {canAdd && editableObjective ? (
+                      <button
+                        type="button"
+                        onClick={() => onAddKeyResult(objective.id)}
+                        className="flex w-full items-center justify-center gap-1.5 border-t border-dashed border-rule py-3.5 text-[14px] text-muted active:bg-paper/60"
+                      >
+                        <Plus size={14} /> Add key result
+                      </button>
+                    ) : null}
                   </div>
                 </div>
               );
             })}
 
-            {editable ? (
+            {editable && canAdd ? (
               <button
                 type="button"
                 onClick={() => onAddObjective(company.id)}
                 className="mx-4 mt-3 flex w-[calc(100%-2rem)] items-center justify-center gap-1.5 border border-dashed border-rule py-3.5 text-[14px] text-muted active:bg-paper/60"
               >
-                <Plus size={14} /> Add team objective
+                <Plus size={14} /> Add department objective
               </button>
             ) : null}
           </section>
         );
       })}
 
-      <button
-        type="button"
-        onClick={onAddCompany}
-        className="mx-4 mt-6 flex w-[calc(100%-2rem)] items-center justify-center gap-1.5 border border-dashed border-rule py-3.5 text-[14px] text-muted active:bg-paper/60"
-      >
-        <Plus size={14} /> Add company objective
-      </button>
+      {isAdmin ? (
+        <button
+          type="button"
+          onClick={onAddCompany}
+          className="mx-4 mt-6 flex w-[calc(100%-2rem)] items-center justify-center gap-1.5 border border-dashed border-rule py-3.5 text-[14px] text-muted active:bg-paper/60"
+        >
+          <Plus size={14} /> Add company objective
+        </button>
+      ) : null}
     </div>
   );
 }
@@ -1493,7 +1533,7 @@ function CompanyEditSheet({
           <div>
             <p className="text-[13px] font-medium text-muted">Edit company objective</p>
             <p className="mt-1 font-mono text-[12.5px] text-muted/80">
-              {teamCount} team {teamCount === 1 ? "objective" : "objectives"}
+              {teamCount} department {teamCount === 1 ? "objective" : "objectives"}
             </p>
           </div>
           <button
@@ -1566,7 +1606,7 @@ function CompanyEditSheet({
 
         <div className="mt-5 border-t border-rule pt-4">
           <p className="text-[12px] leading-relaxed text-muted">
-            Deleting this company objective leaves its {teamCount} team{" "}
+            Deleting this company objective leaves its {teamCount} department{" "}
             {teamCount === 1 ? "objective" : "objectives"} unassigned.
           </p>
           <button
@@ -1611,6 +1651,7 @@ function EditSheet({
   onClose: () => void;
 }) {
   const update = usePlan((state) => state.update);
+  const role = usePlan((state) => state.role);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const objective = doc.objectives.find((item) => item.id === target.objectiveId);
   const kr =
@@ -1638,6 +1679,7 @@ function EditSheet({
     (sum, item) => sum + item.actions.length,
     0,
   );
+  const readOnly = !canEditDepartment(role, objective.departmentId);
 
   const patchObjective = (mutate: (item: Objective) => void) =>
     update((draft) => {
@@ -1688,6 +1730,15 @@ function EditSheet({
           </button>
         </div>
 
+        {readOnly ? (
+          <p className="mt-3 border border-rule bg-paper px-3 py-2 text-[12px] leading-relaxed text-muted">
+            View only.{" "}
+            {departmentOf(doc, objective)?.name ?? "Another department"} owns this
+            objective.
+          </p>
+        ) : null}
+
+        <fieldset disabled={readOnly} className="min-w-0">
         {target.type === "objective" ? (
           <>
             <label className="mt-5 block">
@@ -1724,6 +1775,28 @@ function EditSheet({
                 ))}
               </select>
             </label>
+
+            {role?.kind === "admin" ? (
+              <label className="mt-4 block">
+                <span className={fieldLabel}>Department</span>
+                <select
+                  value={objective.departmentId ?? ""}
+                  onChange={(event) =>
+                    patchObjective((item) => {
+                      item.departmentId = event.target.value || undefined;
+                    })
+                  }
+                  className={`${field} h-12`}
+                >
+                  <option value="">Unassigned</option>
+                  {(doc.departments ?? []).map((department) => (
+                    <option key={department.id} value={department.id}>
+                      {department.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : null}
 
           </>
         ) : (
@@ -1841,6 +1914,7 @@ function EditSheet({
             </button>
           </div>
         )}
+        </fieldset>
       </div>
     </div>
   );
@@ -1848,9 +1922,15 @@ function EditSheet({
 
 export function MobilePlanner({ onAdd }: { onAdd: (kind: AddKind) => void }) {
   const doc = usePlan((state) => state.doc);
+  const activeDepartment = usePlan((state) => state.activeDepartment);
   const select = usePlan((state) => state.select);
   const update = usePlan((state) => state.update);
   const sync = usePlan((state) => state.sync);
+
+  const viewDoc = useMemo(
+    () => filterDocByDepartment(doc, activeDepartment),
+    [doc, activeDepartment],
+  );
 
   const [tab, setTab] = useState<Tab>("now");
   const [edit, setEdit] = useState<EditTarget | null>(null);
@@ -1862,13 +1942,13 @@ export function MobilePlanner({ onAdd }: { onAdd: (kind: AddKind) => void }) {
 
   const entries = useMemo<Entry[]>(() => {
     const list: Entry[] = [];
-    for (const objective of doc.objectives) {
+    for (const objective of viewDoc.objectives) {
       for (const kr of objective.keyResults) {
         for (const action of kr.actions) list.push({ action, objective, kr });
       }
     }
     return list;
-  }, [doc]);
+  }, [viewDoc]);
 
   const toggleAction = (entry: Entry) => {
     const id = entry.action.id;
@@ -1905,6 +1985,7 @@ export function MobilePlanner({ onAdd }: { onAdd: (kind: AddKind) => void }) {
         color,
         quarter: 0,
         companyId,
+        departmentId: activeDepartment ?? undefined,
         keyResults: [],
       });
     });
@@ -1962,12 +2043,18 @@ export function MobilePlanner({ onAdd }: { onAdd: (kind: AddKind) => void }) {
         className="shrink-0 border-b border-rule bg-sheet"
         style={{ paddingTop: "env(safe-area-inset-top)" }}
       >
-        <div className="flex h-14 items-center gap-2 px-4">
-          <div className="flex size-7 items-center justify-center rounded-[2px] bg-ink font-mono text-[14px] font-medium text-sheet">
+        <div className="flex h-14 min-w-0 items-center gap-2 px-4">
+          <div className="flex size-7 shrink-0 items-center justify-center rounded-[2px] bg-ink font-mono text-[14px] font-medium text-sheet">
             27
           </div>
-          <span className="text-[16px] font-semibold tracking-[-0.01em]">Work 2027</span>
-          <div className="ml-auto flex items-center gap-2.5">
+          <div className="flex min-w-0 flex-1 items-center gap-1.5">
+            <span className="shrink-0 text-[16px] font-semibold tracking-[-0.01em]">
+              Work 2027
+            </span>
+            <span className="shrink-0 text-[15px] text-muted">—</span>
+            <DepartmentSwitcher />
+          </div>
+          <div className="flex shrink-0 items-center gap-2.5">
             <MobileSync />
           </div>
         </div>
@@ -1981,7 +2068,7 @@ export function MobilePlanner({ onAdd }: { onAdd: (kind: AddKind) => void }) {
       <div ref={mainRef} className="min-h-0 flex-1 overflow-y-auto">
         {tab === "now" ? (
           <NowView
-            doc={doc}
+            doc={viewDoc}
             entries={entries}
             openAction={openAction}
             toggleAction={toggleAction}
@@ -1992,7 +2079,7 @@ export function MobilePlanner({ onAdd }: { onAdd: (kind: AddKind) => void }) {
         ) : null}
         {tab === "plan" ? (
           <PlanView
-            doc={doc}
+            doc={viewDoc}
             entries={entries}
             openAction={openAction}
             toggleAction={toggleAction}
@@ -2000,7 +2087,7 @@ export function MobilePlanner({ onAdd }: { onAdd: (kind: AddKind) => void }) {
         ) : null}
         {tab === "tree" ? (
           <TreeView
-            doc={doc}
+            doc={viewDoc}
             entries={entries}
             openAction={openAction}
             toggleAction={toggleAction}
@@ -2026,7 +2113,7 @@ export function MobilePlanner({ onAdd }: { onAdd: (kind: AddKind) => void }) {
         ) : null}
         {tab === "okrs" ? (
           <OkrsView
-            doc={doc}
+            doc={viewDoc}
             onEditCompany={(companyId) => setEdit({ type: "company", companyId })}
             onAddCompany={addCompanyObjective}
             onEditObjective={(objectiveId) => setEdit({ type: "objective", objectiveId })}

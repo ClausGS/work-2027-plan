@@ -10,11 +10,44 @@ function json(data: unknown, status = 200) {
   });
 }
 
-function authorised(request: Request): boolean {
-  const expected = process.env.PLAN_PASSCODE;
-  if (!expected) return false;
+type Role =
+  | { kind: "admin" }
+  | { kind: "department"; departmentId: string };
+
+/** The admin passcode opens everything; a department code opens its own work. */
+function resolveRole(request: Request, doc: PlanDoc | null): Role | null {
   const given = request.headers.get("x-plan-passcode") ?? "";
-  return given.length > 0 && given === expected;
+  if (!given) return null;
+
+  const admin = process.env.PLAN_PASSCODE;
+  if (admin && given === admin) return { kind: "admin" };
+
+  const department = (doc?.departments ?? []).find(
+    (item) => item.code && item.code === given,
+  );
+  return department ? { kind: "department", departmentId: department.id } : null;
+}
+
+/** A department may only change its own objectives. */
+function withinScope(current: PlanDoc, next: PlanDoc, departmentId: string): boolean {
+  const shared: (keyof PlanDoc)[] = [
+    "version",
+    "year",
+    "title",
+    "companyObjectives",
+    "departments",
+    "milestones",
+    "fixed",
+    "settings",
+  ];
+  for (const key of shared) {
+    if (JSON.stringify(current[key]) !== JSON.stringify(next[key])) return false;
+  }
+
+  const mine = (objective: { departmentId?: string }) =>
+    objective.departmentId === departmentId;
+  const others = (doc: PlanDoc) => doc.objectives.filter((objective) => !mine(objective));
+  return JSON.stringify(others(current)) === JSON.stringify(others(next));
 }
 
 async function readPlan(): Promise<PlanDoc | null> {
@@ -39,6 +72,7 @@ function isPlan(value: unknown): value is PlanDoc {
     typeof doc.year === "number" &&
     typeof doc.updatedAt === "string" &&
     Array.isArray(doc.objectives) &&
+    (doc.departments === undefined || Array.isArray(doc.departments)) &&
     Array.isArray(doc.bau) &&
     Array.isArray(doc.milestones) &&
     Array.isArray(doc.fixed)
@@ -46,18 +80,31 @@ function isPlan(value: unknown): value is PlanDoc {
 }
 
 export async function GET(request: Request) {
-  if (!authorised(request)) return json({ error: "unauthorised" }, 401);
+  let doc: PlanDoc | null;
   try {
-    const doc = await readPlan();
-    return json({ doc });
+    doc = await readPlan();
   } catch (error) {
     console.error("plan read failed", error);
     return json({ error: "storage unavailable" }, 503);
   }
+
+  const role = resolveRole(request, doc);
+  if (!role) return json({ error: "unauthorised" }, 401);
+
+  return json({ doc, role });
 }
 
 export async function PUT(request: Request) {
-  if (!authorised(request)) return json({ error: "unauthorised" }, 401);
+  let current: PlanDoc | null;
+  try {
+    current = await readPlan();
+  } catch (error) {
+    console.error("plan read failed", error);
+    return json({ error: "storage unavailable" }, 503);
+  }
+
+  const role = resolveRole(request, current);
+  if (!role) return json({ error: "unauthorised" }, 401);
 
   let body: { doc?: unknown };
   try {
@@ -67,6 +114,13 @@ export async function PUT(request: Request) {
   }
 
   if (!isPlan(body.doc)) return json({ error: "invalid plan" }, 400);
+
+  if (role.kind === "department") {
+    if (!current) return json({ error: "invalid plan" }, 400);
+    if (!withinScope(current, body.doc, role.departmentId)) {
+      return json({ error: "outside your department" }, 403);
+    }
+  }
 
   try {
     await put(PATHNAME, JSON.stringify(body.doc), {

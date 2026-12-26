@@ -10,6 +10,15 @@ export interface CompanyObjective {
   color: CompanyColor;
 }
 
+export interface Department {
+  id: string;
+  name: string;
+  /** Name of the person who owns the department's objectives. */
+  owner?: string;
+  /** Passcode that unlocks this department in edit mode. */
+  code?: string;
+}
+
 export type FixedKind = "event" | "factory" | "holiday" | "review";
 
 export interface ChecklistItem {
@@ -41,6 +50,7 @@ export interface Objective {
   color: ColorKey;
   quarter: 0 | 1 | 2 | 3 | 4;
   companyId?: string;
+  departmentId?: string;
   keyResults: KeyResult[];
 }
 
@@ -75,6 +85,7 @@ export interface PlanDoc {
   title: string;
   updatedAt: string;
   companyObjectives?: CompanyObjective[];
+  departments?: Department[];
   objectives: Objective[];
   bau: Action[];
   milestones: Milestone[];

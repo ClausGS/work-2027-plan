@@ -1,11 +1,18 @@
 "use client";
 
+import { useMemo } from "react";
 import { usePlan, PASS_KEY } from "@/lib/store";
 import { formatShort, quarterRange } from "@/lib/date";
+import { filterDocByDepartment } from "@/lib/departments";
 import { Button, Field, inputClass } from "./ui";
 
 export function CapacityView() {
-  const doc = usePlan((state) => state.doc);
+  const storedDoc = usePlan((state) => state.doc);
+  const activeDepartment = usePlan((state) => state.activeDepartment);
+  const doc = useMemo(
+    () => filterDocByDepartment(storedDoc, activeDepartment),
+    [storedDoc, activeDepartment],
+  );
   const update = usePlan((state) => state.update);
 
   const { hoursPerWeek, weeksWorked, overheadPct } = doc.settings;

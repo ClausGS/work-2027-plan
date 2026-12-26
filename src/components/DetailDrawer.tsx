@@ -6,6 +6,7 @@ import clsx from "clsx";
 import { usePlan } from "@/lib/store";
 import { STATUS, STATUS_ORDER } from "@/lib/colors";
 import { objectivePalette } from "@/lib/companies";
+import { canEditDepartment, departmentOf } from "@/lib/departments";
 import type { Action, FixedKind, KeyResult, Objective, PlanDoc } from "@/lib/types";
 import { Button, DangerButton, Field, inputClass } from "./ui";
 
@@ -43,6 +44,7 @@ export function DetailDrawer() {
   const doc = usePlan((state) => state.doc);
   const update = usePlan((state) => state.update);
   const setView = usePlan((state) => state.setView);
+  const role = usePlan((state) => state.role);
   const [checklistText, setChecklistText] = useState("");
 
   useEffect(() => {
@@ -71,6 +73,9 @@ export function DetailDrawer() {
   if (!action && !milestone && !fixed) return null;
 
   const palette = objectivePalette(doc, objective);
+  const readOnly = objective
+    ? !canEditDepartment(role, objective.departmentId)
+    : false;
 
   const kindLabel = action
     ? objective
@@ -124,6 +129,13 @@ export function DetailDrawer() {
         <div className="flex-1 overflow-y-auto px-4 py-4">
           {action ? (
             <div className="space-y-4">
+              {readOnly ? (
+                <p className="border border-rule bg-paper px-3 py-2 text-[11.5px] leading-relaxed text-muted">
+                  View only. {departmentOf(doc, objective)?.name ?? "Another department"} owns
+                  this objective.
+                </p>
+              ) : null}
+              <fieldset disabled={readOnly} className="contents">
               <Field label="Title">
                 <textarea
                   value={action.title}
@@ -366,6 +378,7 @@ export function DetailDrawer() {
                   Delete key initiative
                 </DangerButton>
               </div>
+              </fieldset>
             </div>
           ) : null}
 

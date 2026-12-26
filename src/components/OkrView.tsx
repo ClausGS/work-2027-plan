@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { usePlan } from "@/lib/store";
 import {
@@ -11,11 +11,17 @@ import {
   STATUS_ORDER,
 } from "@/lib/colors";
 import { getCompanyGroups } from "@/lib/companies";
+import {
+  canEditDepartment,
+  departmentOf,
+  filterDocByDepartment,
+} from "@/lib/departments";
 import { krProgress, objectiveProgress } from "@/lib/rows";
 import { addDays, todayIso } from "@/lib/date";
 import type {
   CompanyColor,
   CompanyObjective,
+  Department,
   KeyResult,
   Objective,
   Status,
@@ -36,10 +42,18 @@ function nextDate(docYear: number): string {
 }
 
 export function OkrView() {
-  const doc = usePlan((state) => state.doc);
+  const storedDoc = usePlan((state) => state.doc);
+  const activeDepartment = usePlan((state) => state.activeDepartment);
+  const role = usePlan((state) => state.role);
   const update = usePlan((state) => state.update);
   const [companyEditor, setCompanyEditor] = useState<CompanyObjective | "new" | null>(null);
+  const doc = useMemo(
+    () => filterDocByDepartment(storedDoc, activeDepartment),
+    [storedDoc, activeDepartment],
+  );
   const groups = getCompanyGroups(doc);
+  const isAdmin = role?.kind === "admin";
+  const canAdd = isAdmin || canEditDepartment(role, activeDepartment ?? undefined);
 
   const addTeamObjective = (companyId: string) => {
     const color = COLOR_ORDER[doc.objectives.length % COLOR_ORDER.length];
@@ -50,6 +64,7 @@ export function OkrView() {
         color,
         quarter: 0,
         companyId,
+        departmentId: activeDepartment ?? undefined,
         keyResults: [],
       });
     });
@@ -62,23 +77,25 @@ export function OkrView() {
           <div>
             <h1 className="text-[24px] font-semibold leading-none tracking-[-0.03em]">OKRs</h1>
             <p className="mt-2 max-w-[68ch] text-[12.5px] leading-relaxed text-muted">
-              Company objectives hold team objectives. Team objectives hold key results. Key
-              results hold the key initiatives that move them.
+              Company objectives hold department objectives. Department objectives hold key
+              results. Key results hold the key initiatives that move them.
             </p>
           </div>
           <div className="flex items-center gap-3">
             <span className="font-mono text-[10.5px] text-muted">
-              {doc.objectives.length} team objectives
+              {doc.objectives.length} department objectives
             </span>
-            <Button variant="primary" size="sm" onClick={() => setCompanyEditor("new")}>
-              <Plus size={14} /> Add company objective
-            </Button>
+            {isAdmin ? (
+              <Button variant="primary" size="sm" onClick={() => setCompanyEditor("new")}>
+                <Plus size={14} /> Add company objective
+              </Button>
+            ) : null}
           </div>
         </div>
 
         {groups.map(({ company, objectives }) => {
           const palette = COMPANY_COLORS[company.color];
-          const editable = company.id !== "unassigned";
+          const editable = company.id !== "unassigned" && isAdmin;
           return (
             <section
               key={company.id}
@@ -102,7 +119,8 @@ export function OkrView() {
                   {company.title}
                 </h2>
                 <span className="font-mono text-[9.5px] text-muted">
-                  {objectives.length} team {objectives.length === 1 ? "objective" : "objectives"}
+                  {objectives.length} department{" "}
+                  {objectives.length === 1 ? "objective" : "objectives"}
                 </span>
                 {editable ? (
                   <button
@@ -118,21 +136,29 @@ export function OkrView() {
 
               <div className="mt-5 grid grid-cols-1 gap-y-10 min-[1120px]:grid-cols-2 min-[1500px]:grid-cols-4 min-[1120px]:gap-x-8">
                 {objectives.map((objective) => (
-                  <ObjectiveColumn
+                  <fieldset
                     key={objective.id}
-                    objective={objective}
-                    docYear={doc.year}
-                    palette={palette}
-                  />
+                    disabled={!canEditDepartment(role, objective.departmentId)}
+                    className="min-w-0"
+                  >
+                    <ObjectiveColumn
+                      objective={objective}
+                      docYear={doc.year}
+                      palette={palette}
+                      departmentName={departmentOf(doc, objective)?.name}
+                      departments={doc.departments ?? []}
+                      canAssign={isAdmin}
+                    />
+                  </fieldset>
                 ))}
-                {editable ? (
+                {canAdd ? (
                   <button
                     type="button"
                     onClick={() => addTeamObjective(company.id)}
                     className="flex min-h-[150px] flex-col items-center justify-center gap-2 border border-dashed border-rule text-[12px] text-muted transition-colors hover:border-ink/30 hover:text-ink"
                   >
                     <Plus size={16} />
-                    Add team objective
+                    Add department objective
                   </button>
                 ) : null}
               </div>
@@ -241,7 +267,7 @@ function CompanyDialog({
       {company ? (
         <div className="mt-4 border-t border-rule pt-3">
           <p className="text-[11.5px] leading-relaxed text-muted">
-            Deleting this company objective leaves its {teamCount} team{" "}
+            Deleting this company objective leaves its {teamCount} department{" "}
             {teamCount === 1 ? "objective" : "objectives"} unassigned.
           </p>
           <DangerButton
@@ -270,10 +296,16 @@ function ObjectiveColumn({
   objective,
   docYear,
   palette,
+  departmentName,
+  departments,
+  canAssign,
 }: {
   objective: Objective;
   docYear: number;
   palette: { label: string; base: string; soft: string; deep: string };
+  departmentName?: string;
+  departments: Department[];
+  canAssign: boolean;
 }) {
   const update = usePlan((state) => state.update);
   const progress = objectiveProgress(objective);
@@ -282,9 +314,29 @@ function ObjectiveColumn({
     <section>
       <div className="flex items-center gap-2 pt-3">
         <span className="font-mono text-[9px] uppercase tracking-[0.02em] text-muted">
-          team objective
+          department objective{departmentName ? ` · ${departmentName}` : ""}
         </span>
         <span className="ml-auto" />
+        {canAssign ? (
+          <select
+            aria-label="Department"
+            value={objective.departmentId ?? ""}
+            onChange={(event) =>
+              update((draft) => {
+                const item = draft.objectives.find((o) => o.id === objective.id);
+                if (item) item.departmentId = event.target.value || undefined;
+              })
+            }
+            className="h-6 max-w-[160px] rounded-[1px] border-0 bg-transparent px-1 font-mono text-[10px] text-muted hover:bg-ink/5 focus:outline-none"
+          >
+            <option value="">Unassigned</option>
+            {departments.map((department) => (
+              <option key={department.id} value={department.id}>
+                {department.name}
+              </option>
+            ))}
+          </select>
+        ) : null}
         <DangerButton
           className="h-6 px-1"
           label="Delete objective"

@@ -67,6 +67,10 @@ export function PlannerApp() {
 
     window.localStorage.setItem(PASS_KEY, pass);
     store.setPasscode(pass);
+    store.setRole(result.role);
+    if (result.role?.kind === "department") {
+      store.setActiveDepartment(result.role.departmentId);
+    }
 
     if (result.doc) {
       // The server is the source of truth when the app opens. A stale local
@@ -163,6 +167,7 @@ export function PlannerApp() {
 
       const current = usePlan.getState();
       if (current.dirty) return;
+      current.setRole(result.role);
       if (
         result.doc.updatedAt !== current.doc.updatedAt &&
         new Date(result.doc.updatedAt).getTime() > new Date(current.doc.updatedAt).getTime()

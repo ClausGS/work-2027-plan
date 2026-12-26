@@ -14,6 +14,7 @@ import clsx from "clsx";
 import { usePlan } from "@/lib/store";
 import { COMPANY_COLORS } from "@/lib/colors";
 import { objectivePalette } from "@/lib/companies";
+import { canEditDepartment, filterDocByDepartment } from "@/lib/departments";
 import { buildRows, krCounts, krProgress, objectiveBounds, objectiveProgress } from "@/lib/rows";
 import {
   clamp,
@@ -366,8 +367,14 @@ function MilestoneMarker({
 }
 
 export function Timeline() {
-  const doc = usePlan((state) => state.doc);
+  const storedDoc = usePlan((state) => state.doc);
+  const activeDepartment = usePlan((state) => state.activeDepartment);
+  const doc = useMemo(
+    () => filterDocByDepartment(storedDoc, activeDepartment),
+    [storedDoc, activeDepartment],
+  );
   const selection = usePlan((state) => state.selection);
+  const role = usePlan((state) => state.role);
   const select = usePlan((state) => state.select);
   const update = usePlan((state) => state.update);
   const collapsed = usePlan((state) => state.collapsed);
@@ -995,7 +1002,8 @@ export function Timeline() {
                             objectiveId: row.objective?.id,
                           })
                         }
-                        onChange={(start, end) =>
+                        onChange={(start, end) => {
+                          if (!canEditDepartment(role, row.objective?.departmentId)) return;
                           update((draft) => {
                             const target = draft.objectives
                               .flatMap((o) => o.keyResults)
@@ -1005,8 +1013,8 @@ export function Timeline() {
                               target.start = start;
                               target.end = end;
                             }
-                          })
-                        }
+                          });
+                        }}
                       />
                     </div>
                   </div>
@@ -1047,15 +1055,16 @@ export function Timeline() {
                         canResize={false}
                         preferSolid
                         onSelect={() => select({ type: "fixed", id: row.fixed.id })}
-                        onChange={(start, end) =>
+                        onChange={(start, end) => {
+                          if (role?.kind !== "admin") return;
                           update((draft) => {
                             const item = draft.fixed.find((f) => f.id === row.fixed.id);
                             if (item) {
                               item.start = start;
                               item.end = end;
                             }
-                          })
-                        }
+                          });
+                        }}
                       />
                     </div>
                   </div>

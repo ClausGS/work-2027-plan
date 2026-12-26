@@ -6,6 +6,7 @@ import clsx from "clsx";
 import { usePlan } from "@/lib/store";
 import type { View } from "@/lib/types";
 import { Button, IconButton } from "./ui";
+import { DepartmentSwitcher } from "./Departments";
 
 const VIEWS: { id: View; label: string }[] = [
   { id: "timeline", label: "Timeline" },
@@ -56,6 +57,8 @@ function SyncBadge() {
 export function Header({ onAdd, onOpenSidebar }: { onAdd: (kind: AddKind) => void; onOpenSidebar: () => void }) {
   const view = usePlan((state) => state.view);
   const setView = usePlan((state) => state.setView);
+  const role = usePlan((state) => state.role);
+  const isAdmin = role?.kind === "admin";
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -85,9 +88,12 @@ export function Header({ onAdd, onOpenSidebar }: { onAdd: (kind: AddKind) => voi
         27
       </div>
 
-      <div className="hidden flex-col leading-none sm:flex">
-        <span className="text-[13px] font-semibold tracking-[-0.01em]">Work 2027</span>
-        <span className="mt-0.5 font-mono text-[9.5px] text-muted">annual plan</span>
+      <div className="hidden min-w-0 items-center gap-1.5 sm:flex">
+        <span className="shrink-0 text-[13px] font-semibold tracking-[-0.01em]">
+          Work 2027
+        </span>
+        <span className="shrink-0 text-[13px] text-muted">—</span>
+        <DepartmentSwitcher />
       </div>
 
       <nav className="ml-2 flex h-full items-stretch md:ml-5" aria-label="Views">
@@ -140,7 +146,9 @@ export function Header({ onAdd, onOpenSidebar }: { onAdd: (kind: AddKind) => voi
                   { kind: "milestone", label: "Milestone", hint: "A date that matters", icon: Flag },
                   { kind: "fixed", label: "Fixed date", hint: "Fairs, shutdowns, holidays", icon: Diamond },
                 ] as const
-              ).map((item) => (
+              )
+                .filter((item) => isAdmin || item.kind === "action")
+                .map((item) => (
                 <button
                   key={item.kind}
                   type="button"

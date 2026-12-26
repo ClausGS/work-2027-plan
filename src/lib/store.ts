@@ -2,6 +2,7 @@
 
 import { create } from "zustand";
 import { SEED } from "./seed";
+import type { AuthRole } from "./departments";
 import type { PlanDoc, Selection, View, ZoomPreset, ZoomRequest } from "./types";
 
 export const DOC_KEY = "w27:doc";
@@ -15,6 +16,8 @@ interface PlanStore {
   hydrated: boolean;
   auth: AuthState;
   passcode: string | null;
+  role: AuthRole;
+  activeDepartment: string | null;
   serverUpdatedAt: string | null;
   sync: SyncState;
   dirty: boolean;
@@ -31,6 +34,8 @@ interface PlanStore {
   setHydrated: (value: boolean) => void;
   setAuth: (auth: AuthState) => void;
   setPasscode: (value: string | null) => void;
+  setRole: (role: AuthRole) => void;
+  setActiveDepartment: (id: string | null) => void;
   setServerUpdatedAt: (value: string | null) => void;
   setSync: (value: SyncState) => void;
   setDirty: (value: boolean) => void;
@@ -53,6 +58,8 @@ export const usePlan = create<PlanStore>((set) => ({
   hydrated: false,
   auth: "checking",
   passcode: null,
+  role: null,
+  activeDepartment: null,
   serverUpdatedAt: null,
   sync: "local",
   dirty: false,
@@ -82,6 +89,8 @@ export const usePlan = create<PlanStore>((set) => ({
   setHydrated: (hydrated) => set({ hydrated }),
   setAuth: (auth) => set({ auth }),
   setPasscode: (passcode) => set({ passcode }),
+  setRole: (role) => set({ role }),
+  setActiveDepartment: (activeDepartment) => set({ activeDepartment }),
   setServerUpdatedAt: (serverUpdatedAt) => set({ serverUpdatedAt }),
   setSync: (sync) => set({ sync }),
   setDirty: (dirty) => set({ dirty }),

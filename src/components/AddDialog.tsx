@@ -24,12 +24,21 @@ export function AddDialog({ kind, onClose }: { kind: AddKind | null; onClose: ()
     ? todayIso()
     : `${doc.year}-01-05`;
 
-  const krOptions = doc.objectives.flatMap((objective) =>
-    objective.keyResults.map((kr) => ({
-      id: kr.id,
-      label: `${objective.title || "Untitled objective"} · ${kr.title || "Untitled key result"}`,
-    })),
-  );
+  const role = usePlan((state) => state.role);
+  const canEditAll = role?.kind === "admin";
+  const krOptions = doc.objectives
+    .filter(
+      (objective) =>
+        canEditAll ||
+        !role ||
+        (role.kind === "department" && objective.departmentId === role.departmentId),
+    )
+    .flatMap((objective) =>
+      objective.keyResults.map((kr) => ({
+        id: kr.id,
+        label: `${objective.title || "Untitled objective"} · ${kr.title || "Untitled key result"}`,
+      })),
+    );
 
   const [title, setTitle] = useState("");
   const [destination, setDestination] = useState(krOptions[0]?.id ?? "");
@@ -68,6 +77,7 @@ export function AddDialog({ kind, onClose }: { kind: AddKind | null; onClose: ()
     }
 
     if (kind === "milestone") {
+      if (!canEditAll) return;
       const id = crypto.randomUUID();
       update((draft) => {
         draft.milestones.push({ id, title: clean, date, done: false });
@@ -77,6 +87,7 @@ export function AddDialog({ kind, onClose }: { kind: AddKind | null; onClose: ()
     }
 
     if (kind === "fixed") {
+      if (!canEditAll) return;
       const id = crypto.randomUUID();
       update((draft) => {
         draft.fixed.push({ id, title: clean, start, end: end < start ? start : end, kind: fixedKind });

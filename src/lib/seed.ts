@@ -18,6 +18,7 @@ export const SEED: PlanDoc = {
     },
   ],
   objectives: [],
+  departments: [],
   bau: [],
   milestones: [
     {

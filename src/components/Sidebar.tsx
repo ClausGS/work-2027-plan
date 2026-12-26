@@ -17,6 +17,7 @@ import clsx from "clsx";
 import { usePlan } from "@/lib/store";
 import { COMPANY_COLORS, STATUS } from "@/lib/colors";
 import { getCompanyGroups, objectivePalette } from "@/lib/companies";
+import { filterDocByDepartment } from "@/lib/departments";
 import { actionBounds, krCounts, krProgress, objectiveProgress } from "@/lib/rows";
 import { formatRange, formatShort } from "@/lib/date";
 import type { Selection } from "@/lib/types";
@@ -104,7 +105,12 @@ export function Sidebar({
   onClose?: () => void;
   onCollapse?: () => void;
 }) {
-  const doc = usePlan((state) => state.doc);
+  const storedDoc = usePlan((state) => state.doc);
+  const activeDepartment = usePlan((state) => state.activeDepartment);
+  const doc = useMemo(
+    () => filterDocByDepartment(storedDoc, activeDepartment),
+    [storedDoc, activeDepartment],
+  );
   const selection = usePlan((state) => state.selection);
   const select = usePlan((state) => state.select);
   const jumpTo = usePlan((state) => state.jumpTo);
@@ -337,7 +343,9 @@ export function Sidebar({
                     </span>
                   </div>
                   {objectives.length === 0 ? (
-                    <p className="px-3 py-2 text-[10.5px] text-muted">No team objectives.</p>
+                    <p className="px-3 py-2 text-[10.5px] text-muted">
+                      No department objectives.
+                    </p>
                   ) : (
                     objectives.map((objective) => {
                 const objectiveKey = `obj:${objective.id}`;
