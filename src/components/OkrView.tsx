@@ -84,7 +84,10 @@ export function OkrView() {
     );
 
   const searching = needle.length > 0;
-  const textOk = (text: string) => !searching || text.toLowerCase().includes(needle);
+  const searchPattern = searching
+    ? new RegExp(`\\b${escapeRegExp(needle)}`, "i")
+    : null;
+  const textOk = (text: string) => !searchPattern || searchPattern.test(text);
   const statusOk = (action: Action) =>
     filter === "all"
       ? true
@@ -632,28 +635,29 @@ export function OkrView() {
   );
 }
 
+function escapeRegExp(value: string) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
 function Highlight({ text, needle }: { text: string; needle: string }) {
   if (!needle) return <>{text}</>;
-  const lower = text.toLowerCase();
+  const pattern = new RegExp(`\\b${escapeRegExp(needle)}`, "gi");
   const parts: React.ReactNode[] = [];
   let at = 0;
-  while (at < text.length) {
-    const index = lower.indexOf(needle, at);
-    if (index === -1) {
-      parts.push(text.slice(at));
-      break;
-    }
+  for (const match of text.matchAll(pattern)) {
+    const index = match.index ?? 0;
     if (index > at) parts.push(text.slice(at, index));
     parts.push(
       <mark
         key={`${index}-${at}`}
         className="rounded-[1px] bg-[#F2E3A6] px-0.5 text-ink"
       >
-        {text.slice(index, index + needle.length)}
+        {match[0]}
       </mark>,
     );
-    at = index + needle.length;
+    at = index + match[0].length;
   }
+  if (at < text.length) parts.push(text.slice(at));
   return <>{parts}</>;
 }
 
