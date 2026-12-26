@@ -803,6 +803,8 @@ function ObjectiveDialog({
   const doc = usePlan((state) => state.doc);
   const update = usePlan((state) => state.update);
   const role = usePlan((state) => state.role);
+  const activeDepartment = usePlan((state) => state.activeDepartment);
+  const inDepartment = Boolean(activeDepartment);
   const objective = doc.objectives.find((item) => item.id === objectiveId);
   const [title, setTitle] = useState(objective?.title ?? "");
   const [companyId, setCompanyId] = useState(
@@ -819,8 +821,10 @@ function ObjectiveDialog({
       const item = draft.objectives.find((entry) => entry.id === objectiveId);
       if (!item) return;
       item.title = title.trim();
-      item.companyId = companyId || undefined;
-      item.departmentId = departmentId || undefined;
+      if (!inDepartment) {
+        item.companyId = companyId || undefined;
+        item.departmentId = departmentId || undefined;
+      }
     });
     onClose();
   };
@@ -833,23 +837,25 @@ function ObjectiveDialog({
       description="The outcome a department commits to for the year."
     >
       <form onSubmit={save} className="space-y-4">
-        <Field
-          label="Company objective"
-          hint="Chosen from the company objectives the CEO has set."
-        >
-          <select
-            value={companyId}
-            onChange={(event) => setCompanyId(event.target.value)}
-            className={inputClass}
+        {!inDepartment ? (
+          <Field
+            label="Company objective"
+            hint="Chosen from the company objectives the CEO has set."
           >
-            {role?.kind === "admin" ? <option value="">Unassigned</option> : null}
-            {(doc.companyObjectives ?? []).map((company) => (
-              <option key={company.id} value={company.id}>
-                {company.title}
-              </option>
-            ))}
-          </select>
-        </Field>
+            <select
+              value={companyId}
+              onChange={(event) => setCompanyId(event.target.value)}
+              className={inputClass}
+            >
+              {role?.kind === "admin" ? <option value="">Unassigned</option> : null}
+              {(doc.companyObjectives ?? []).map((company) => (
+                <option key={company.id} value={company.id}>
+                  {company.title}
+                </option>
+              ))}
+            </select>
+          </Field>
+        ) : null}
 
         <Field label="Department objective" hint="Written by this department.">
           <input
@@ -861,7 +867,7 @@ function ObjectiveDialog({
           />
         </Field>
 
-        {role?.kind === "admin" ? (
+        {role?.kind === "admin" && !inDepartment ? (
           <Field label="Owner department">
             <select
               value={departmentId}

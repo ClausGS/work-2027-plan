@@ -1239,6 +1239,8 @@ function EditSheet({
 }) {
   const update = usePlan((state) => state.update);
   const role = usePlan((state) => state.role);
+  const activeDepartment = usePlan((state) => state.activeDepartment);
+  const inDepartment = Boolean(activeDepartment);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const objective = doc.objectives.find((item) => item.id === target.objectiveId);
   const kr =
@@ -1328,28 +1330,30 @@ function EditSheet({
         <fieldset disabled={readOnly} className="min-w-0">
         {target.type === "objective" ? (
           <>
-            <label className="mt-5 block">
-              <span className={fieldLabel}>Company objective</span>
-              <select
-                value={objective.companyId ?? ""}
-                onChange={(event) =>
-                  patchObjective((item) => {
-                    item.companyId = event.target.value || undefined;
-                  })
-                }
-                className={`${field} h-12`}
-              >
-                {role?.kind === "admin" ? <option value="">Unassigned</option> : null}
-                {(doc.companyObjectives ?? []).map((company) => (
-                  <option key={company.id} value={company.id}>
-                    {company.title}
-                  </option>
-                ))}
-              </select>
-              <span className="mt-1 block text-[11px] text-muted">
-                Chosen from the company objectives the CEO has set.
-              </span>
-            </label>
+            {!inDepartment ? (
+              <label className="mt-5 block">
+                <span className={fieldLabel}>Company objective</span>
+                <select
+                  value={objective.companyId ?? ""}
+                  onChange={(event) =>
+                    patchObjective((item) => {
+                      item.companyId = event.target.value || undefined;
+                    })
+                  }
+                  className={`${field} h-12`}
+                >
+                  {role?.kind === "admin" ? <option value="">Unassigned</option> : null}
+                  {(doc.companyObjectives ?? []).map((company) => (
+                    <option key={company.id} value={company.id}>
+                      {company.title}
+                    </option>
+                  ))}
+                </select>
+                <span className="mt-1 block text-[11px] text-muted">
+                  Chosen from the company objectives the CEO has set.
+                </span>
+              </label>
+            ) : null}
 
             <label className="mt-4 block">
               <span className={fieldLabel}>Department objective</span>
@@ -1369,7 +1373,7 @@ function EditSheet({
               </span>
             </label>
 
-            {role?.kind === "admin" ? (
+            {role?.kind === "admin" && !inDepartment ? (
               <label className="mt-4 block">
                 <span className={fieldLabel}>Owner department</span>
                 <select
