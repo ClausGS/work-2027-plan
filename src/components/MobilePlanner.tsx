@@ -893,9 +893,11 @@ function TreeView({
     <div className="pb-8">
       <div className="px-4 pt-5">
         <h1 className="text-[36px] font-semibold leading-none tracking-[-0.035em]">Tree</h1>
-        <p className="mt-2 font-mono text-[13px] text-muted">
+        <p className="mt-2 font-mono text-[13px] leading-relaxed text-muted">
           {companies.length} company · {doc.objectives.length} team · {treeEntries.length} key
-          initiatives · {bauTotal} recurring
+          initiatives
+          <br />
+          {bauTotal} in business as usual
         </p>
       </div>
 
