@@ -247,11 +247,6 @@ export function OkrView() {
                         hint: "A new objective under this company",
                         run: () => addObjective(company.id),
                       },
-                      {
-                        label: "Edit company objective",
-                        hint: "Title and colour",
-                        run: () => setCompanyEditor(company),
-                      },
                     ]}
                   />
                 ) : null}
