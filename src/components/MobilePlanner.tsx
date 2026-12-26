@@ -1056,7 +1056,7 @@ function TreeView({
                               const krExpanded = !collapsed.includes(krKey);
                               const counts = krCounts(kr);
                               return (
-                                <div key={kr.id} className="mt-2">
+                                <div key={kr.id}>
                                   <div className="flex items-center gap-1 border-t border-rule/60">
                                     <button
                                       type="button"
