@@ -6,6 +6,7 @@ import { usePlan } from "@/lib/store";
 import type { View } from "@/lib/types";
 import { IconButton } from "./ui";
 import { DepartmentSwitcher } from "./Departments";
+import { YearSwitcher } from "./YearSwitcher";
 
 const VIEWS: { id: View; label: string }[] = [
   { id: "timeline", label: "Timeline" },
@@ -70,9 +71,7 @@ export function Header({ onOpenSidebar }: { onOpenSidebar: () => void }) {
       </div>
 
       <div className="hidden min-w-0 items-center gap-1.5 sm:flex">
-        <span className="shrink-0 text-[13px] font-semibold tracking-[-0.01em]">
-          2027
-        </span>
+        <YearSwitcher />
         <span className="shrink-0 text-[13px] text-muted">—</span>
         <DepartmentSwitcher onManage={() => setView("departments")} />
       </div>

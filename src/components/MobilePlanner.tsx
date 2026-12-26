@@ -26,6 +26,7 @@ import {
 } from "@/lib/colors";
 import { getCompanyGroups, objectivePalette } from "@/lib/companies";
 import { DepartmentSwitcher, DepartmentsPage } from "./Departments";
+import { YearSwitcher } from "./YearSwitcher";
 import {
   compileQuarter,
   QuarterlyEditor,
@@ -1717,9 +1718,7 @@ export function MobilePlanner({ onAdd }: { onAdd: (kind: AddKind) => void }) {
             OKR
           </div>
           <div className="flex min-w-0 flex-1 items-center gap-1.5">
-            <span className="shrink-0 text-[16px] font-semibold tracking-[-0.01em]">
-              2027
-            </span>
+            <YearSwitcher />
             <span className="shrink-0 text-[15px] text-muted">—</span>
             <DepartmentSwitcher onManage={() => setManageDepartments(true)} />
           </div>

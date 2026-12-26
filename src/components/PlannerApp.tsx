@@ -72,6 +72,11 @@ export function PlannerApp() {
     if (result.role?.kind === "department") {
       store.setActiveDepartment(result.role.departmentId);
     }
+    if (result.liveYear) store.setYears(result.years, result.liveYear);
+
+    if (result.doc) {
+      store.setViewYear(result.doc.year);
+    }
 
     if (result.doc) {
       // The server is the source of truth when the app opens. A stale local
@@ -163,12 +168,30 @@ export function PlannerApp() {
       const state = usePlan.getState();
       if (state.dirty || state.sync === "saving") return;
 
-      const result = await fetchRemote(passcode);
+      const stateBefore = usePlan.getState();
+      const result = await fetchRemote(passcode, stateBefore.viewYear);
       if (stopped || result.status !== "ok" || !result.doc) return;
 
       const current = usePlan.getState();
       if (current.dirty) return;
       current.setRole(result.role);
+      if (result.liveYear) current.setYears(result.years, result.liveYear);
+      if (
+        result.liveYear &&
+        result.role?.kind !== "admin" &&
+        current.viewYear !== result.liveYear &&
+        !current.dirty
+      ) {
+        const fresh = await fetchRemote(passcode, result.liveYear);
+        if (fresh.status === "ok" && fresh.doc) {
+          current.setDoc(fresh.doc, { keepSelection: true });
+          current.setViewYear(fresh.doc.year);
+          current.setServerUpdatedAt(fresh.doc.updatedAt);
+          current.setSync("saved");
+          window.localStorage.setItem(DOC_KEY, JSON.stringify(fresh.doc));
+        }
+        return;
+      }
       if (
         result.doc.updatedAt !== current.doc.updatedAt &&
         new Date(result.doc.updatedAt).getTime() > new Date(current.doc.updatedAt).getTime()

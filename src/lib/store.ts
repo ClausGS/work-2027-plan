@@ -18,6 +18,9 @@ interface PlanStore {
   passcode: string | null;
   role: AuthRole;
   activeDepartment: string | null;
+  viewYear: number;
+  liveYear: number;
+  years: number[];
   serverUpdatedAt: string | null;
   sync: SyncState;
   dirty: boolean;
@@ -36,6 +39,8 @@ interface PlanStore {
   setPasscode: (value: string | null) => void;
   setRole: (role: AuthRole) => void;
   setActiveDepartment: (id: string | null) => void;
+  setYears: (years: number[], liveYear: number) => void;
+  setViewYear: (year: number) => void;
   setServerUpdatedAt: (value: string | null) => void;
   setSync: (value: SyncState) => void;
   setDirty: (value: boolean) => void;
@@ -60,6 +65,9 @@ export const usePlan = create<PlanStore>((set) => ({
   passcode: null,
   role: null,
   activeDepartment: null,
+  viewYear: SEED.year,
+  liveYear: SEED.year,
+  years: [SEED.year],
   serverUpdatedAt: null,
   sync: "local",
   dirty: false,
@@ -91,6 +99,8 @@ export const usePlan = create<PlanStore>((set) => ({
   setPasscode: (passcode) => set({ passcode }),
   setRole: (role) => set({ role }),
   setActiveDepartment: (activeDepartment) => set({ activeDepartment }),
+  setYears: (years, liveYear) => set({ years, liveYear }),
+  setViewYear: (viewYear) => set({ viewYear }),
   setServerUpdatedAt: (serverUpdatedAt) => set({ serverUpdatedAt }),
   setSync: (sync) => set({ sync }),
   setDirty: (dirty) => set({ dirty }),
