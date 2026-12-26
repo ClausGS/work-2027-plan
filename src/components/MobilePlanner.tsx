@@ -710,7 +710,10 @@ function OkrsView({
         <h1 className="text-[36px] font-semibold leading-none tracking-[-0.035em]">OKRs</h1>
         <p className="mt-2 font-mono text-[13px] text-muted">
           {doc.objectives.length} team objectives ·{" "}
-          {(doc.companyObjectives ?? []).length} company objectives
+          {(doc.companyObjectives ?? []).length}{" "}
+          {(doc.companyObjectives ?? []).length === 1
+            ? "company objective"
+            : "company objectives"}
         </p>
       </div>
 
@@ -1109,6 +1112,26 @@ function EditSheet({
                 }
                 className={field}
               />
+            </label>
+
+            <label className="mt-4 block">
+              <span className={fieldLabel}>Company objective</span>
+              <select
+                value={objective.companyId ?? ""}
+                onChange={(event) =>
+                  patchObjective((item) => {
+                    item.companyId = event.target.value || undefined;
+                  })
+                }
+                className={`${field} h-12`}
+              >
+                <option value="">Unassigned</option>
+                {(doc.companyObjectives ?? []).map((company) => (
+                  <option key={company.id} value={company.id}>
+                    {company.title}
+                  </option>
+                ))}
+              </select>
             </label>
 
             <label className="mt-4 block">
