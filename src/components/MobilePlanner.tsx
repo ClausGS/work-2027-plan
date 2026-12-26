@@ -401,7 +401,23 @@ function PlanView({
     }))
     .filter(({ actions }) => actions.length > 0 || (!needle && filter === "all"));
   const bau = visible.filter((entry) => !entry.objective);
-  const groupIds = objectiveGroups.map(({ objective }) => objective.id);
+  const matchesCompany = (objective: Objective, companyId: string) =>
+    companyId === "unassigned"
+      ? !(doc.companyObjectives ?? []).some((company) => company.id === objective.companyId)
+      : objective.companyId === companyId;
+  const companyPlanGroups = getCompanyGroups(doc)
+    .map((group) => ({
+      company: group.company,
+      objectives: objectiveGroups.filter(({ objective }) =>
+        matchesCompany(objective, group.company.id),
+      ),
+    }))
+    .filter((group) => group.objectives.length > 0);
+  const companyKeys = companyPlanGroups.map(({ company }) => `company:${company.id}`);
+  const groupIds = [
+    ...companyKeys,
+    ...objectiveGroups.map(({ objective }) => objective.id),
+  ];
   if (bau.length) groupIds.push("bau");
   const allCollapsed = groupIds.every((id) => collapsed.includes(id));
 
@@ -415,7 +431,7 @@ function PlanView({
     const resultIds = objectiveGroups.flatMap(({ objective }) =>
       objective.keyResults.map((kr) => `kr:${kr.id}`),
     );
-    setCollapsed(allCollapsed ? [] : [...groupIds, ...resultIds]);
+    setCollapsed(allCollapsed ? [] : [...companyKeys, ...groupIds, ...resultIds]);
   }
 
   function renderAction(entry: Entry) {
@@ -581,40 +597,102 @@ function PlanView({
         </div>
       ) : (
         <div className="mt-2">
-          {objectiveGroups.map(({ objective, actions }) => {
-            const palette = OBJECTIVE_COLORS[objective.color];
-            const progress = objectiveProgress(objective);
+          {companyPlanGroups.map(({ company, objectives }) => {
+            const companyKey = `company:${company.id}`;
+            const companyPalette = COMPANY_COLORS[company.color];
+            const companyExpanded = !collapsed.includes(companyKey);
             return (
-              <section key={objective.id} className="mt-6">
-                {groupHeader(objective.id, objective.title || "Untitled objective", palette.base, progress)}
-                {!collapsed.includes(objective.id) && objective.keyResults.map((kr) => {
-                  const krEntries = actions.filter((entry) => entry.kr?.id === kr.id);
-                  if (krEntries.length === 0) return null;
-                  const resultId = `kr:${kr.id}`;
-                  const expanded = !collapsed.includes(resultId);
-                  const counts = krCounts(kr);
-                  return (
-                    <div key={kr.id} className="border-b border-ink/20 last:border-b-0">
-                      <h3>
-                        <button
-                          type="button"
-                          aria-expanded={expanded}
-                          onClick={() => toggleSection(resultId)}
-                          className="flex min-h-11 w-full items-center gap-2 px-4 py-2.5 text-left"
-                        >
-                          <span className="min-w-0 flex-1 text-[16px] font-semibold leading-snug text-balance wrap-anywhere">
-                            {kr.title || "Untitled key result"}
-                          </span>
-                          <span className="shrink-0 font-mono text-[12.5px] text-muted">
-                            {counts.done}/{counts.total}
-                          </span>
-                          {expanded ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
-                        </button>
-                      </h3>
-                      {expanded && krEntries.map(renderAction)}
+              <section
+                key={company.id}
+                className="mt-6 border-l-[6px]"
+                style={{ borderColor: companyPalette.base }}
+              >
+                <button
+                  type="button"
+                  aria-expanded={companyExpanded}
+                  onClick={() => toggleSection(companyKey)}
+                  className="flex w-full items-center gap-2 px-4 py-2.5 text-left"
+                  style={{ backgroundColor: companyPalette.soft }}
+                >
+                  <div className="min-w-0 flex-1">
+                    <div
+                      className="font-mono text-[10px] font-medium"
+                      style={{ color: companyPalette.deep }}
+                    >
+                      company objective
                     </div>
-                  );
-                })}
+                    <h2
+                      className="text-[19px] font-semibold leading-tight"
+                      style={{ color: companyPalette.deep }}
+                    >
+                      {company.title}
+                    </h2>
+                  </div>
+                  <span className="shrink-0 font-mono text-[11.5px] text-muted">
+                    {objectives.length} team{" "}
+                    {objectives.length === 1 ? "objective" : "objectives"}
+                  </span>
+                  {companyExpanded ? (
+                    <ChevronDown size={18} />
+                  ) : (
+                    <ChevronRight size={18} />
+                  )}
+                </button>
+
+                {companyExpanded
+                  ? objectives.map(({ objective, actions }) => {
+                      const palette = OBJECTIVE_COLORS[objective.color];
+                      const progress = objectiveProgress(objective);
+                      return (
+                        <div key={objective.id} className="mt-4">
+                          {groupHeader(
+                            objective.id,
+                            objective.title || "Untitled objective",
+                            palette.base,
+                            progress,
+                          )}
+                          {!collapsed.includes(objective.id) &&
+                            objective.keyResults.map((kr) => {
+                              const krEntries = actions.filter(
+                                (entry) => entry.kr?.id === kr.id,
+                              );
+                              if (krEntries.length === 0) return null;
+                              const resultId = `kr:${kr.id}`;
+                              const expanded = !collapsed.includes(resultId);
+                              const counts = krCounts(kr);
+                              return (
+                                <div
+                                  key={kr.id}
+                                  className="border-b border-ink/20 last:border-b-0"
+                                >
+                                  <h3>
+                                    <button
+                                      type="button"
+                                      aria-expanded={expanded}
+                                      onClick={() => toggleSection(resultId)}
+                                      className="flex min-h-11 w-full items-center gap-2 px-4 py-2.5 text-left"
+                                    >
+                                      <span className="min-w-0 flex-1 text-[16px] font-semibold leading-snug text-balance wrap-anywhere">
+                                        {kr.title || "Untitled key result"}
+                                      </span>
+                                      <span className="shrink-0 font-mono text-[12.5px] text-muted">
+                                        {counts.done}/{counts.total}
+                                      </span>
+                                      {expanded ? (
+                                        <ChevronDown size={16} />
+                                      ) : (
+                                        <ChevronRight size={16} />
+                                      )}
+                                    </button>
+                                  </h3>
+                                  {expanded && krEntries.map(renderAction)}
+                                </div>
+                              );
+                            })}
+                        </div>
+                      );
+                    })
+                  : null}
               </section>
             );
           })}
