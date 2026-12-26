@@ -23,6 +23,7 @@ import {
 import { krCounts, objectiveProgress } from "@/lib/rows";
 import { addDays, formatDayMonth, todayIso } from "@/lib/date";
 import type {
+  Action,
   CompanyColor,
   CompanyObjective,
   Department,
@@ -73,7 +74,6 @@ export function OkrView() {
       !doc.objectives.some((objective) => objective.companyId === company.id),
   );
   const needle = query.trim().toLowerCase();
-  const filtering = filter !== "all" || Boolean(needle);
 
   const toggleIn = (
     setter: React.Dispatch<React.SetStateAction<string[]>>,
@@ -82,6 +82,15 @@ export function OkrView() {
     setter((keys) =>
       keys.includes(key) ? keys.filter((item) => item !== key) : [...keys, key],
     );
+
+  const searching = needle.length > 0;
+  const textOk = (text: string) => !searching || text.toLowerCase().includes(needle);
+  const statusOk = (action: Action) =>
+    filter === "all"
+      ? true
+      : filter === "open"
+        ? action.status !== "done"
+        : action.status === "done";
 
   const addObjective = (companyId: string) => {
     const id = crypto.randomUUID();
@@ -216,8 +225,27 @@ export function OkrView() {
 
         {groups.map(({ company, objectives }) => {
           const palette = COMPANY_COLORS[company.color];
-          const companyOpen = !closedCompanies.includes(company.id);
           const editableCompany = company.id !== "unassigned" && isAdmin;
+          const companyText = textOk(company.title);
+          const companyObjectives = objectives
+            .map((objective) => {
+              const objectiveText = companyText || textOk(objective.title);
+              const krRows = objective.keyResults
+                .map((kr) => {
+                  const krText = objectiveText || textOk(kr.title);
+                  const actions = kr.actions.filter(
+                    (action) => statusOk(action) && (krText || textOk(action.title)),
+                  );
+                  return { kr, actions, visible: krText || actions.length > 0 };
+                })
+                .filter((row) => !searching || row.visible);
+              return { objective, krRows, visible: objectiveText || krRows.length > 0 };
+            })
+            .filter((row) => !searching || row.visible);
+          const companyVisible =
+            !searching || companyText || companyObjectives.length > 0;
+          if (!companyVisible) return null;
+          const companyOpen = searching ? true : !closedCompanies.includes(company.id);
           return (
             <section
               key={company.id}
@@ -244,7 +272,10 @@ export function OkrView() {
                     className="min-w-0 truncate text-[20px] font-semibold tracking-[-0.02em]"
                     style={{ color: palette.deep }}
                   >
-                    {company.title || "Untitled company objective"}
+                    <Highlight
+                      text={company.title || "Untitled company objective"}
+                      needle={needle}
+                    />
                   </h2>
                   <span className="ml-auto shrink-0 font-mono text-[10.5px] text-muted">
                     {objectives.length} department{" "}
@@ -270,16 +301,12 @@ export function OkrView() {
 
               {companyOpen ? (
                 <div>
-                  {objectives.map((objective) => {
-                    const teamOpen = openObjectives.includes(objective.id);
+                  {companyObjectives.map(({ objective, krRows }) => {
+                    const teamOpen = searching
+                      ? true
+                      : openObjectives.includes(objective.id);
                     const progress = objectiveProgress(objective);
                     const editable = canEditDepartment(role, objective.departmentId);
-                    const krs = objective.keyResults.filter(
-                      (kr) =>
-                        !filtering ||
-                        kr.actions.some((action) => matches(action, filter, needle)) ||
-                        kr.title.toLowerCase().includes(needle),
-                    );
                     return (
                       <div key={objective.id}>
                         <div className="flex items-center border-t border-rule/40">
@@ -300,7 +327,10 @@ export function OkrView() {
                                   : ""}
                               </span>
                               <span className="mt-0.5 block truncate text-[19px] font-semibold leading-tight tracking-[-0.02em]">
-                                {objective.title || "Untitled objective"}
+                                <Highlight
+                                  text={objective.title || "Untitled objective"}
+                                  needle={needle}
+                                />
                               </span>
                             </span>
                             <span className="shrink-0 font-mono text-[11px] text-muted">
@@ -330,15 +360,9 @@ export function OkrView() {
                         </div>
 
                         {teamOpen
-                          ? krs.map((kr) => {
-                              const krOpen = !closedKrs.includes(kr.id);
+                          ? krRows.map(({ kr, actions }) => {
+                              const krOpen = searching ? true : !closedKrs.includes(kr.id);
                               const counts = krCounts(kr);
-                              const actions = kr.actions.filter(
-                                (action) => !filtering || matches(action, filter, needle),
-                              );
-                              if (!filtering && kr.actions.length === 0) {
-                                // keep empty key results visible
-                              }
                               return (
                                 <div key={kr.id}>
                                   <div className="flex items-center border-t border-rule/60">
@@ -360,7 +384,10 @@ export function OkrView() {
                                           key result
                                         </span>
                                         <span className="mt-0.5 block truncate text-[14.5px] font-semibold leading-snug">
-                                          {kr.title || "Untitled key result"}
+                                          <Highlight
+                                            text={kr.title || "Untitled key result"}
+                                            needle={needle}
+                                          />
                                         </span>
                                       </span>
                                       <span className="shrink-0 font-mono text-[10.5px] text-muted">
@@ -437,7 +464,10 @@ export function OkrView() {
                                                 action.status === "done" && "done-strike",
                                               )}
                                             >
-                                              {action.title || "Untitled initiative"}
+                                              <Highlight
+                                                text={action.title || "Untitled initiative"}
+                                                needle={needle}
+                                              />
                                             </span>
                                             <span className="mt-0.5 block font-mono text-[11px] text-muted">
                                               Due {formatDayMonth(action.end)}
@@ -589,15 +619,29 @@ export function OkrView() {
   );
 }
 
-function matches(
-  action: { title: string; status: string },
-  filter: Filter,
-  needle: string,
-) {
-  if (filter === "open" && action.status === "done") return false;
-  if (filter === "done" && action.status !== "done") return false;
-  if (needle && !action.title.toLowerCase().includes(needle)) return false;
-  return true;
+function Highlight({ text, needle }: { text: string; needle: string }) {
+  if (!needle) return <>{text}</>;
+  const lower = text.toLowerCase();
+  const parts: React.ReactNode[] = [];
+  let at = 0;
+  while (at < text.length) {
+    const index = lower.indexOf(needle, at);
+    if (index === -1) {
+      parts.push(text.slice(at));
+      break;
+    }
+    if (index > at) parts.push(text.slice(at, index));
+    parts.push(
+      <mark
+        key={`${index}-${at}`}
+        className="rounded-[1px] bg-[#F2E3A6] px-0.5 text-ink"
+      >
+        {text.slice(index, index + needle.length)}
+      </mark>,
+    );
+    at = index + needle.length;
+  }
+  return <>{parts}</>;
 }
 
 function Kebab({
