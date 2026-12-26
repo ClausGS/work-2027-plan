@@ -21,6 +21,8 @@ import {
   COMPANY_COLORS,
   COMPANY_COLOR_ORDER,
   COLOR_ORDER,
+  KR_HEALTH,
+  KR_HEALTH_ORDER,
   OBJECTIVE_COLORS,
   STATUS,
 } from "@/lib/colors";
@@ -55,6 +57,7 @@ import type {
   Action,
   FixedDate,
   KeyResult,
+  KeyResultHealth,
   Milestone,
   Objective,
 } from "@/lib/types";
@@ -840,7 +843,25 @@ function TreeView({
                                         <div className="text-[15px] font-semibold leading-snug">
                                           {kr.title || "Untitled key result"}
                                         </div>
+                                        {kr.metric ? (
+                                          <div className="mt-0.5 font-mono text-[10px] text-muted">
+                                            {kr.metric.start} → {kr.metric.current} →{" "}
+                                            {kr.metric.target}
+                                            {kr.metric.unit ? ` ${kr.metric.unit}` : ""}
+                                          </div>
+                                        ) : null}
                                       </div>
+                                      {kr.health ? (
+                                        <span
+                                          className="shrink-0 rounded-[2px] px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.04em]"
+                                          style={{
+                                            backgroundColor: KR_HEALTH[kr.health].soft,
+                                            color: KR_HEALTH[kr.health].color,
+                                          }}
+                                        >
+                                          {KR_HEALTH[kr.health].label}
+                                        </span>
+                                      ) : null}
                                       <span className="shrink-0 font-mono text-[11px] text-muted">
                                         {counts.done}/{counts.total}
                                       </span>
@@ -1298,6 +1319,16 @@ function EditSheet({
     target.type === "keyResult"
       ? objective?.keyResults.find((item) => item.id === target.krId)
       : undefined;
+  const [metricStart, setMetricStart] = useState(
+    kr?.metric ? String(kr.metric.start) : "",
+  );
+  const [metricCurrent, setMetricCurrent] = useState(
+    kr?.metric ? String(kr.metric.current) : "",
+  );
+  const [metricTarget, setMetricTarget] = useState(
+    kr?.metric ? String(kr.metric.target) : "",
+  );
+  const [metricUnit, setMetricUnit] = useState(kr?.metric?.unit ?? "");
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -1334,6 +1365,24 @@ function EditSheet({
         ?.keyResults.find((entry) => entry.id === kr?.id);
       if (item) mutate(item);
     });
+
+  const patchMetric = () => {
+    if (!kr) return;
+    const hasMetric =
+      metricStart !== "" && metricCurrent !== "" && metricTarget !== "";
+    patchKr((item) => {
+      if (hasMetric) {
+        item.metric = {
+          start: Number(metricStart),
+          current: Number(metricCurrent),
+          target: Number(metricTarget),
+          unit: metricUnit.trim() || undefined,
+        };
+      } else {
+        delete item.metric;
+      }
+    });
+  };
 
   const fieldLabel = "mb-1.5 block text-[12.5px] font-medium text-muted";
   const field =
@@ -1475,19 +1524,80 @@ function EditSheet({
               />
             </label>
 
-            <label className="mt-4 block">
-              <span className={fieldLabel}>Due</span>
-              <input
-                type="date"
-                value={kr?.due ?? ""}
-                onChange={(event) =>
-                  patchKr((item) => {
-                    item.due = event.target.value;
-                  })
-                }
-                className={`${field} h-12`}
-              />
-            </label>
+            <div className="mt-4 flex gap-2">
+              <label className="block flex-1">
+                <span className={fieldLabel}>Due</span>
+                <input
+                  type="date"
+                  value={kr?.due ?? ""}
+                  onChange={(event) =>
+                    patchKr((item) => {
+                      item.due = event.target.value;
+                    })
+                  }
+                  className={`${field} h-12`}
+                />
+              </label>
+              <label className="block flex-1">
+                <span className={fieldLabel}>Health</span>
+                <select
+                  value={kr?.health ?? "on-target"}
+                  onChange={(event) =>
+                    patchKr((item) => {
+                      item.health = event.target.value as KeyResultHealth;
+                    })
+                  }
+                  className={`${field} h-12`}
+                >
+                  {KR_HEALTH_ORDER.map((key) => (
+                    <option key={key} value={key}>
+                      {KR_HEALTH[key].label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+
+            <div className="mt-4">
+              <span className={fieldLabel}>Target</span>
+              <div className="grid grid-cols-4 gap-1.5">
+                <input
+                  type="number"
+                  value={metricStart}
+                  onChange={(event) => setMetricStart(event.target.value)}
+                  onBlur={patchMetric}
+                  placeholder="Start"
+                  aria-label="Start value"
+                  className={`${field} h-11 text-[15px]`}
+                />
+                <input
+                  type="number"
+                  value={metricCurrent}
+                  onChange={(event) => setMetricCurrent(event.target.value)}
+                  onBlur={patchMetric}
+                  placeholder="Now"
+                  aria-label="Current value"
+                  className={`${field} h-11 text-[15px]`}
+                />
+                <input
+                  type="number"
+                  value={metricTarget}
+                  onChange={(event) => setMetricTarget(event.target.value)}
+                  onBlur={patchMetric}
+                  placeholder="Target"
+                  aria-label="Target value"
+                  className={`${field} h-11 text-[15px]`}
+                />
+                <input
+                  value={metricUnit}
+                  onChange={(event) => setMetricUnit(event.target.value)}
+                  onBlur={patchMetric}
+                  placeholder="Unit"
+                  aria-label="Unit"
+                  className={`${field} h-11 text-[15px]`}
+                />
+              </div>
+            </div>
 
             <div className="mt-4">
               <QuarterlyEditor

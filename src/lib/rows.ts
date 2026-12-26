@@ -64,16 +64,21 @@ export function krCounts(kr: KeyResult): { done: number; total: number } {
 }
 
 export function krProgress(kr: KeyResult): number {
+  const metric = kr.metric;
+  if (metric && metric.target !== metric.start) {
+    const value =
+      ((metric.current - metric.start) / (metric.target - metric.start)) * 100;
+    return clamp(value, 0, 100);
+  }
   const { done, total } = krCounts(kr);
   if (total === 0) return 0;
   return clamp((done / total) * 100, 0, 100);
 }
 
 export function objectiveProgress(objective: Objective): number {
-  const actions = objective.keyResults.flatMap((kr) => kr.actions);
-  if (actions.length === 0) return 0;
-  const done = actions.filter((action) => action.status === "implemented").length;
-  return clamp((done / actions.length) * 100, 0, 100);
+  if (objective.keyResults.length === 0) return 0;
+  const total = objective.keyResults.reduce((sum, kr) => sum + krProgress(kr), 0);
+  return clamp(total / objective.keyResults.length, 0, 100);
 }
 
 export function actionBounds(actions: Action[]): { start: string; end: string } | null {

@@ -1,4 +1,4 @@
-import type { ColorKey, CompanyColor, Status } from "./types";
+import type { ColorKey, CompanyColor, KeyResultHealth, Status } from "./types";
 
 export const OBJECTIVE_COLORS: Record<
   ColorKey,
@@ -46,6 +46,21 @@ export const STATUS: Record<Status, { label: string; color: string; soft: string
   review: { label: "Review", color: "#84652A", soft: "#F1E3BE" },
   implemented: { label: "Implemented", color: "#5B7355", soft: "#E6EBE0" },
 };
+
+export const KR_HEALTH: Record<
+  KeyResultHealth,
+  { label: string; color: string; soft: string }
+> = {
+  "on-target": { label: "On target", color: "#4F6B4A", soft: "#DCE8D8" },
+  "off-target": { label: "Off target", color: "#B0422A", soft: "#F5E4DF" },
+  review: { label: "Review", color: "#A07329", soft: "#F4E7C6" },
+};
+
+export const KR_HEALTH_ORDER: KeyResultHealth[] = [
+  "on-target",
+  "off-target",
+  "review",
+];
 
 export const STATUS_ORDER: Status[] = [
   "not-started",

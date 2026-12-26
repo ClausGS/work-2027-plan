@@ -10,6 +10,7 @@ import { Timeline } from "./Timeline";
 import { OkrView } from "./OkrView";
 import { DepartmentsPage } from "./Departments";
 import { CompanyObjectivesPage } from "./CompanyObjectives";
+import { DashboardView } from "./DashboardView";
 import { DetailDrawer } from "./DetailDrawer";
 import { AddDialog } from "./AddDialog";
 import { LoginGate } from "./LoginGate";
@@ -293,6 +294,7 @@ export function PlannerApp() {
         <main className="min-w-0 flex-1">
           {view === "timeline" ? <Timeline /> : null}
           {view === "okrs" ? <OkrView /> : null}
+          {view === "dashboard" ? <DashboardView /> : null}
           {view === "departments" ? (
             <DepartmentsPage onClose={() => setView("okrs")} />
           ) : null}

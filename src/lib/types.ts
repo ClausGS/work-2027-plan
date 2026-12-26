@@ -61,12 +61,23 @@ export interface Action {
   updates?: QuarterUpdates;
 }
 
+export type KeyResultHealth = "on-target" | "off-target" | "review";
+
+export interface KeyResultMetric {
+  start: number;
+  current: number;
+  target: number;
+  unit?: string;
+}
+
 export interface KeyResult {
   id: string;
   title: string;
   due: string;
   actions: Action[];
   updates?: QuarterUpdates;
+  metric?: KeyResultMetric;
+  health?: KeyResultHealth;
 }
 
 export interface Objective {
@@ -124,7 +135,7 @@ export type Selection =
   | { type: "milestone"; id: string }
   | { type: "fixed"; id: string };
 
-export type View = "timeline" | "okrs" | "departments" | "company";
+export type View = "timeline" | "okrs" | "dashboard" | "departments" | "company";
 
 export type ZoomPreset = "year" | "quarter" | "month" | "week" | "fit" | "in" | "out";
 

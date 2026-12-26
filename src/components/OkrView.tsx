@@ -15,6 +15,8 @@ import { usePlan } from "@/lib/store";
 import {
   COMPANY_COLORS,
   COMPANY_COLOR_ORDER,
+  KR_HEALTH,
+  KR_HEALTH_ORDER,
   STATUS,
   STATUS_ORDER,
 } from "@/lib/colors";
@@ -33,6 +35,7 @@ import type {
   CompanyObjective,
   Department,
   KeyResult,
+  KeyResultHealth,
   Status,
 } from "@/lib/types";
 import {
@@ -542,7 +545,15 @@ export function OkrView() {
                                             needle={needle}
                                           />
                                         </span>
+                                        {kr.metric ? (
+                                          <span className="mt-0.5 block font-mono text-[10px] text-muted">
+                                            {kr.metric.start} → {kr.metric.current} →{" "}
+                                            {kr.metric.target}
+                                            {kr.metric.unit ? ` ${kr.metric.unit}` : ""}
+                                          </span>
+                                        ) : null}
                                       </span>
+                                      {kr.health ? <HealthPill health={kr.health} /> : null}
                                       <span className="shrink-0 font-mono text-[10.5px] text-muted">
                                         {counts.done}/{counts.total}
                                       </span>
@@ -827,6 +838,18 @@ export function OkrView() {
         />
       ) : null}
     </div>
+  );
+}
+
+function HealthPill({ health }: { health: KeyResultHealth }) {
+  const config = KR_HEALTH[health];
+  return (
+    <span
+      className="shrink-0 rounded-[2px] px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.04em]"
+      style={{ backgroundColor: config.soft, color: config.color }}
+    >
+      {config.label}
+    </span>
   );
 }
 
@@ -1293,6 +1316,17 @@ function KeyResultDialog({
   const kr = objective?.keyResults.find((item) => item.id === krId) as KeyResult | undefined;
   const [title, setTitle] = useState(kr?.title ?? "");
   const [due, setDue] = useState(kr?.due ?? `${doc.year}-12-31`);
+  const [health, setHealth] = useState<KeyResultHealth>(kr?.health ?? "on-target");
+  const [start, setStart] = useState(
+    kr?.metric ? String(kr.metric.start) : "",
+  );
+  const [current, setCurrent] = useState(
+    kr?.metric ? String(kr.metric.current) : "",
+  );
+  const [target, setTarget] = useState(
+    kr?.metric ? String(kr.metric.target) : "",
+  );
+  const [unit, setUnit] = useState(kr?.metric?.unit ?? "");
 
   if (!kr) return null;
 
@@ -1305,6 +1339,18 @@ function KeyResultDialog({
       if (!item) return;
       item.title = title.trim();
       item.due = due;
+      item.health = health;
+      const hasMetric = start !== "" && current !== "" && target !== "";
+      if (hasMetric) {
+        item.metric = {
+          start: Number(start),
+          current: Number(current),
+          target: Number(target),
+          unit: unit.trim() || undefined,
+        };
+      } else {
+        delete item.metric;
+      }
     });
     onClose();
   };
@@ -1326,13 +1372,68 @@ function KeyResultDialog({
             className={inputClass}
           />
         </Field>
-        <Field label="Due">
-          <input
-            type="date"
-            value={due}
-            onChange={(event) => setDue(event.target.value)}
-            className={inputClass}
-          />
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="Due">
+            <input
+              type="date"
+              value={due}
+              onChange={(event) => setDue(event.target.value)}
+              className={inputClass}
+            />
+          </Field>
+
+          <Field label="Health">
+            <select
+              value={health}
+              onChange={(event) => setHealth(event.target.value as KeyResultHealth)}
+              className={inputClass}
+            >
+              {KR_HEALTH_ORDER.map((key) => (
+                <option key={key} value={key}>
+                  {KR_HEALTH[key].label}
+                </option>
+              ))}
+            </select>
+          </Field>
+        </div>
+
+        <Field
+          label="Target"
+          hint="Start → current → target. Progress is calculated from these numbers."
+        >
+          <div className="grid grid-cols-4 gap-2">
+            <input
+              type="number"
+              value={start}
+              onChange={(event) => setStart(event.target.value)}
+              placeholder="Start"
+              aria-label="Start value"
+              className={inputClass}
+            />
+            <input
+              type="number"
+              value={current}
+              onChange={(event) => setCurrent(event.target.value)}
+              placeholder="Current"
+              aria-label="Current value"
+              className={inputClass}
+            />
+            <input
+              type="number"
+              value={target}
+              onChange={(event) => setTarget(event.target.value)}
+              placeholder="Target"
+              aria-label="Target value"
+              className={inputClass}
+            />
+            <input
+              value={unit}
+              onChange={(event) => setUnit(event.target.value)}
+              placeholder="Unit"
+              aria-label="Unit"
+              className={inputClass}
+            />
+          </div>
         </Field>
 
         <QuarterlyEditor

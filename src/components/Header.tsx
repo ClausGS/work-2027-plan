@@ -14,6 +14,12 @@ const VIEWS: { id: View; label: string }[] = [
   { id: "okrs", label: "OKRs" },
 ];
 
+const ADMIN_VIEWS: { id: View; label: string }[] = [
+  { id: "timeline", label: "Timeline" },
+  { id: "okrs", label: "OKRs" },
+  { id: "dashboard", label: "Dashboard" },
+];
+
 export type AddKind = "action" | "milestone" | "fixed";
 
 function SyncBadge() {
@@ -79,7 +85,7 @@ export function Header({ onOpenSidebar }: { onOpenSidebar: () => void }) {
       </div>
 
       <nav className="ml-2 flex h-full items-stretch md:ml-5" aria-label="Views">
-        {VIEWS.map((item) => (
+        {(isAdmin ? ADMIN_VIEWS : VIEWS).map((item) => (
           <button
             key={item.id}
             type="button"
