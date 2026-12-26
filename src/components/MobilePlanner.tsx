@@ -26,6 +26,7 @@ import {
 } from "@/lib/colors";
 import { getCompanyGroups, objectivePalette } from "@/lib/companies";
 import { DepartmentSwitcher, DepartmentsPage } from "./Departments";
+import { CompanyObjectivesPage } from "./CompanyObjectives";
 import { YearSwitcher } from "./YearSwitcher";
 import {
   compileQuarter,
@@ -1604,6 +1605,7 @@ export function MobilePlanner({ onAdd }: { onAdd: (kind: AddKind) => void }) {
   const [tab, setTab] = useState<Tab>("tree");
   const [edit, setEdit] = useState<EditTarget | null>(null);
   const [manageDepartments, setManageDepartments] = useState(false);
+  const [manageCompanies, setManageCompanies] = useState(false);
   const mainRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -1720,7 +1722,10 @@ export function MobilePlanner({ onAdd }: { onAdd: (kind: AddKind) => void }) {
           <div className="flex min-w-0 flex-1 items-center gap-1.5">
             <YearSwitcher />
             <span className="shrink-0 text-[15px] text-muted">—</span>
-            <DepartmentSwitcher onManage={() => setManageDepartments(true)} />
+            <DepartmentSwitcher
+              onManage={() => setManageDepartments(true)}
+              onManageCompanies={() => setManageCompanies(true)}
+            />
           </div>
           <div className="flex shrink-0 items-center gap-2.5">
             <MobileSync />
@@ -1806,6 +1811,12 @@ export function MobilePlanner({ onAdd }: { onAdd: (kind: AddKind) => void }) {
       {manageDepartments ? (
         <div className="fixed inset-0 z-[90] bg-paper">
           <DepartmentsPage onClose={() => setManageDepartments(false)} />
+        </div>
+      ) : null}
+
+      {manageCompanies ? (
+        <div className="fixed inset-0 z-[90] bg-paper">
+          <CompanyObjectivesPage onClose={() => setManageCompanies(false)} />
         </div>
       ) : null}
 

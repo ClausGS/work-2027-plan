@@ -1,6 +1,7 @@
 "use client";
 
-import { Loader2, Menu } from "lucide-react";
+import { useState } from "react";
+import { Building2, Loader2, Menu, Settings, Target } from "lucide-react";
 import clsx from "clsx";
 import { usePlan } from "@/lib/store";
 import type { View } from "@/lib/types";
@@ -59,6 +60,7 @@ export function Header({ onOpenSidebar }: { onOpenSidebar: () => void }) {
   const setActiveDepartment = usePlan((state) => state.setActiveDepartment);
   const role = usePlan((state) => state.role);
   const isAdmin = role?.kind === "admin";
+  const [gearOpen, setGearOpen] = useState(false);
 
   return (
     <header className="flex h-14 shrink-0 items-center gap-2 border-b border-rule bg-sheet px-2.5 md:px-4">
@@ -77,8 +79,7 @@ export function Header({ onOpenSidebar }: { onOpenSidebar: () => void }) {
       </div>
 
       <nav className="ml-2 flex h-full items-stretch md:ml-5" aria-label="Views">
-        {(isAdmin ? [...VIEWS, { id: "departments" as View, label: "Departments" }] : VIEWS).map(
-          (item) => (
+        {VIEWS.map((item) => (
           <button
             key={item.id}
             type="button"
@@ -96,12 +97,67 @@ export function Header({ onOpenSidebar }: { onOpenSidebar: () => void }) {
           >
             {item.label}
           </button>
-          ),
-        )}
+        ))}
       </nav>
 
       <div className="ml-auto flex items-center gap-2">
         <SyncBadge />
+
+        {isAdmin ? (
+          <div className="relative">
+            <IconButton
+              label="Settings"
+              aria-expanded={gearOpen}
+              onClick={() => setGearOpen((value) => !value)}
+            >
+              <Settings size={16} />
+            </IconButton>
+            {gearOpen ? (
+              <>
+                <div
+                  className="fixed inset-0 z-40"
+                  onClick={() => setGearOpen(false)}
+                />
+                <div className="absolute right-0 top-full z-50 mt-2 w-[220px] border border-rule bg-sheet py-1 shadow-[0_12px_40px_rgba(21,24,26,0.16)]">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setGearOpen(false);
+                      setView("company");
+                    }}
+                    className="flex w-full items-start gap-2.5 px-3 py-2 text-left hover:bg-paper"
+                  >
+                    <Target size={14} className="mt-0.5 text-muted" />
+                    <span>
+                      <span className="block text-[12.5px] font-medium">
+                        Company objectives
+                      </span>
+                      <span className="block text-[11px] text-muted">
+                        The CEO&apos;s objectives and key results
+                      </span>
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setGearOpen(false);
+                      setView("departments");
+                    }}
+                    className="flex w-full items-start gap-2.5 px-3 py-2 text-left hover:bg-paper"
+                  >
+                    <Building2 size={14} className="mt-0.5 text-muted" />
+                    <span>
+                      <span className="block text-[12.5px] font-medium">Departments</span>
+                      <span className="block text-[11px] text-muted">
+                        Owners, passcodes and who takes part
+                      </span>
+                    </span>
+                  </button>
+                </div>
+              </>
+            ) : null}
+          </div>
+        ) : null}
       </div>
     </header>
   );

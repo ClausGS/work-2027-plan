@@ -9,6 +9,7 @@ import { Sidebar } from "./Sidebar";
 import { Timeline } from "./Timeline";
 import { OkrView } from "./OkrView";
 import { DepartmentsPage } from "./Departments";
+import { CompanyObjectivesPage } from "./CompanyObjectives";
 import { DetailDrawer } from "./DetailDrawer";
 import { AddDialog } from "./AddDialog";
 import { LoginGate } from "./LoginGate";
@@ -292,6 +293,9 @@ export function PlannerApp() {
           {view === "okrs" ? <OkrView /> : null}
           {view === "departments" ? (
             <DepartmentsPage onClose={() => setView("okrs")} />
+          ) : null}
+          {view === "company" ? (
+            <CompanyObjectivesPage onClose={() => setView("okrs")} />
           ) : null}
         </main>
       </div>
