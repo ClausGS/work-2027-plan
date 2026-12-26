@@ -449,6 +449,11 @@ function TreeView({
   const needle = query.trim().toLowerCase();
   const filtering = filter !== "all" || Boolean(needle);
   const companies = doc.companyObjectives ?? [];
+  const availableCompanies = companies.filter(
+    (company) =>
+      !(department?.companyIds ?? []).includes(company.id) &&
+      !doc.objectives.some((objective) => objective.companyId === company.id),
+  );
   const treeEntries = entries.filter((entry) => entry.objective);
 
   const matchesFilter = (entry: Entry) => {
@@ -892,18 +897,12 @@ function TreeView({
               afterwards.
             </p>
             <div className="mt-3 divide-y divide-rule/60">
-              {(companies).filter(
-                (company) => !(department?.companyIds ?? []).includes(company.id),
-              ).length === 0 ? (
+              {availableCompanies.length === 0 ? (
                 <p className="py-3 text-[13px] text-muted">
                   Every company objective is already in this department.
                 </p>
               ) : (
-                companies
-                  .filter(
-                    (company) => !(department?.companyIds ?? []).includes(company.id),
-                  )
-                  .map((company) => (
+                availableCompanies.map((company) => (
                     <button
                       key={company.id}
                       type="button"

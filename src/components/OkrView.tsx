@@ -65,7 +65,9 @@ export function OkrView() {
   const isAdmin = role?.kind === "admin";
   const canAdd = isAdmin || canEditDepartment(role, activeDepartment ?? undefined);
   const availableCompanies = (doc.companyObjectives ?? []).filter(
-    (company) => !(department?.companyIds ?? []).includes(company.id),
+    (company) =>
+      !(department?.companyIds ?? []).includes(company.id) &&
+      !doc.objectives.some((objective) => objective.companyId === company.id),
   );
   const needle = query.trim().toLowerCase();
   const filtering = filter !== "all" || Boolean(needle);
