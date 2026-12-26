@@ -12,6 +12,7 @@ import {
   Diamond,
   Flag,
   ListChecks,
+  ListTree,
   Pencil,
   Plus,
   Search,
@@ -49,7 +50,7 @@ import type { AddKind } from "./Header";
 import { AutoTextarea, Progress } from "./ui";
 
 type Entry = { action: Action; objective?: Objective; kr?: KeyResult };
-type Tab = "now" | "plan" | "dates" | "okrs";
+type Tab = "now" | "plan" | "tree" | "dates" | "okrs";
 type PlanMode = "date" | "objective";
 type Filter = "open" | "all" | "done";
 type ObjectiveEditTarget =
@@ -705,6 +706,357 @@ function PlanView({
           ) : null}
         </div>
       )}
+    </div>
+  );
+}
+
+function TreeView({
+  doc,
+  entries,
+  openAction,
+  toggleAction,
+  onEditCompany,
+  onAddCompany,
+  onEditObjective,
+  onAddObjective,
+  onEditKeyResult,
+  onAddKeyResult,
+  onAddAction,
+}: {
+  doc: ReturnType<typeof usePlan.getState>["doc"];
+  entries: Entry[];
+  openAction: (entry: Entry) => void;
+  toggleAction: (entry: Entry) => void;
+  onEditCompany: (companyId: string) => void;
+  onAddCompany: () => void;
+  onEditObjective: (objectiveId: string) => void;
+  onAddObjective: (companyId: string) => void;
+  onEditKeyResult: (objectiveId: string, krId: string) => void;
+  onAddKeyResult: (objectiveId: string) => void;
+  onAddAction: (objectiveId: string, krId: string) => void;
+}) {
+  const today = todayIso();
+  const [filter, setFilter] = useState<Filter>("all");
+  const [query, setQuery] = useState("");
+  const [collapsed, setCollapsed] = useState<string[]>([]);
+  const needle = query.trim().toLowerCase();
+  const filtering = filter !== "all" || Boolean(needle);
+  const companies = doc.companyObjectives ?? [];
+
+  const visible = entries.filter((entry) => {
+    if (filter === "open" && entry.action.status === "done") return false;
+    if (filter === "done" && entry.action.status !== "done") return false;
+    if (!needle) return true;
+    const company = companies.find((item) => item.id === entry.objective?.companyId);
+    const haystack = `${entry.action.title} ${entry.objective?.title ?? ""} ${
+      entry.kr?.title ?? ""
+    } ${company?.title ?? ""}`;
+    return haystack.toLowerCase().includes(needle);
+  });
+
+  const toggleSection = (key: string) =>
+    setCollapsed((keys) =>
+      keys.includes(key) ? keys.filter((item) => item !== key) : [...keys, key],
+    );
+
+  const groups = getCompanyGroups(doc)
+    .map((group) => ({
+      company: group.company,
+      teams: group.objectives
+        .map((objective) => ({
+          objective,
+          krs: objective.keyResults
+            .map((kr) => ({
+              kr,
+              actions: visible.filter((entry) => entry.kr?.id === kr.id),
+            }))
+            .filter(({ actions }) => !filtering || actions.length > 0),
+        }))
+        .filter(({ krs }) => !filtering || krs.length > 0),
+    }))
+    .filter(({ teams }) => !filtering || teams.length > 0);
+
+  return (
+    <div className="pb-8">
+      <div className="px-4 pt-5">
+        <h1 className="text-[36px] font-semibold leading-none tracking-[-0.035em]">Tree</h1>
+        <p className="mt-2 font-mono text-[13px] text-muted">
+          {companies.length} company · {doc.objectives.length} team · {entries.length} key
+          initiatives
+        </p>
+      </div>
+
+      <div className="sticky top-0 z-10 mt-4 border-y border-rule bg-paper/95 px-4 py-2.5 backdrop-blur">
+        <div className="flex gap-1.5">
+          <label className="relative min-w-0 flex-1">
+            <Search
+              size={15}
+              className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted"
+            />
+            <input
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Find anything"
+              className="h-10 w-full rounded-[2px] border border-rule bg-sheet pl-9 pr-2 text-[14px] placeholder:text-muted/60 focus:border-ink/30 focus:outline-none"
+            />
+            {query ? (
+              <button
+                type="button"
+                aria-label="Clear search"
+                onClick={() => setQuery("")}
+                className="absolute right-1.5 top-1/2 -translate-y-1/2 p-1 text-muted"
+              >
+                <X size={14} />
+              </button>
+            ) : null}
+          </label>
+          <div className="flex h-10 shrink-0 rounded-[2px] border border-rule bg-sheet p-[2px]">
+            {(
+              [
+                ["all", "All"],
+                ["open", "Open"],
+                ["done", "Done"],
+              ] as const
+            ).map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                onClick={() => setFilter(value)}
+                className={clsx(
+                  "h-full rounded-[1px] px-2.5 text-[12px]",
+                  filter === value ? "bg-ink text-sheet" : "text-muted",
+                )}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {groups.length === 0 ? (
+        <div className="px-4 py-14 text-center">
+          <p className="text-[14px] text-muted">Nothing matches.</p>
+          <button
+            type="button"
+            onClick={() => {
+              setQuery("");
+              setFilter("all");
+            }}
+            className="mt-2 text-[13px] font-medium underline decoration-rule underline-offset-4"
+          >
+            Clear filters
+          </button>
+        </div>
+      ) : (
+        groups.map(({ company, teams }) => {
+          const companyKey = `company:${company.id}`;
+          const companyPalette = COMPANY_COLORS[company.color];
+          const companyExpanded = !collapsed.includes(companyKey);
+          const editableCompany = company.id !== "unassigned";
+          return (
+            <section
+              key={company.id}
+              className="mt-6 border-l-[6px]"
+              style={{ borderColor: companyPalette.base }}
+            >
+              <div
+                className="flex items-center gap-1"
+                style={{ backgroundColor: companyPalette.soft }}
+              >
+                <button
+                  type="button"
+                  aria-expanded={companyExpanded}
+                  onClick={() => toggleSection(companyKey)}
+                  className="flex min-w-0 flex-1 items-center gap-2 px-4 py-2.5 text-left"
+                >
+                  <div className="min-w-0 flex-1">
+                    <div
+                      className="font-mono text-[10px] font-medium"
+                      style={{ color: companyPalette.deep }}
+                    >
+                      company objective
+                    </div>
+                    <h2
+                      className="text-[19px] font-semibold leading-tight"
+                      style={{ color: companyPalette.deep }}
+                    >
+                      {company.title}
+                    </h2>
+                  </div>
+                  <span className="shrink-0 font-mono text-[11.5px] text-muted">
+                    {teams.length} team {teams.length === 1 ? "objective" : "objectives"}
+                  </span>
+                  {companyExpanded ? (
+                    <ChevronDown size={18} />
+                  ) : (
+                    <ChevronRight size={18} />
+                  )}
+                </button>
+                {editableCompany ? (
+                  <button
+                    type="button"
+                    onClick={() => onEditCompany(company.id)}
+                    aria-label="Edit company objective"
+                    className="mr-3 p-1 text-muted"
+                  >
+                    <Pencil size={14} />
+                  </button>
+                ) : null}
+              </div>
+
+              {companyExpanded
+                ? teams.map(({ objective, krs }) => {
+                    const teamKey = `team:${objective.id}`;
+                    const teamPalette = OBJECTIVE_COLORS[objective.color];
+                    const teamExpanded = !collapsed.includes(teamKey);
+                    const progress = objectiveProgress(objective);
+                    return (
+                      <div key={objective.id} className="mt-4">
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            aria-expanded={teamExpanded}
+                            onClick={() => toggleSection(teamKey)}
+                            className="flex min-w-0 flex-1 items-start gap-2 border-t-[3px] px-4 pt-3 pb-2 text-left"
+                            style={{ borderTopColor: teamPalette.base }}
+                          >
+                            <div className="min-w-0 flex-1">
+                              <div className="font-mono text-[11.5px] text-muted">
+                                {objective.quarter
+                                  ? `Lead Q${objective.quarter}`
+                                  : "Sustaining"}
+                              </div>
+                              <h3 className="mt-0.5 text-[20px] font-semibold leading-tight tracking-[-0.02em]">
+                                {objective.title || "Untitled objective"}
+                              </h3>
+                              <div className="mt-1.5 flex items-center gap-2">
+                                <Progress
+                                  value={progress}
+                                  color={teamPalette.base}
+                                  className="max-w-[170px]"
+                                />
+                                <span className="font-mono text-[11px] text-muted">
+                                  {Math.round(progress)}%
+                                </span>
+                              </div>
+                            </div>
+                            {teamExpanded ? (
+                              <ChevronDown size={17} className="mt-4 shrink-0" />
+                            ) : (
+                              <ChevronRight size={17} className="mt-4 shrink-0" />
+                            )}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => onEditObjective(objective.id)}
+                            aria-label="Edit team objective"
+                            className="mt-3 p-1 text-muted"
+                          >
+                            <Pencil size={13} />
+                          </button>
+                        </div>
+
+                        {teamExpanded ? (
+                          <>
+                            {krs.map(({ kr, actions }) => {
+                              const krKey = `kr:${kr.id}`;
+                              const krExpanded = !collapsed.includes(krKey);
+                              const counts = krCounts(kr);
+                              return (
+                                <div key={kr.id} className="mt-2">
+                                  <div className="flex items-center gap-1 border-t border-rule/60">
+                                    <button
+                                      type="button"
+                                      aria-expanded={krExpanded}
+                                      onClick={() => toggleSection(krKey)}
+                                      className="flex min-w-0 flex-1 items-center gap-2 px-4 py-2.5 text-left"
+                                    >
+                                      <span className="min-w-0 flex-1 text-[15px] font-semibold leading-snug">
+                                        {kr.title || "Untitled key result"}
+                                      </span>
+                                      <span className="shrink-0 font-mono text-[11px] text-muted">
+                                        {counts.done}/{counts.total}
+                                      </span>
+                                      {krExpanded ? (
+                                        <ChevronDown size={16} />
+                                      ) : (
+                                        <ChevronRight size={16} />
+                                      )}
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => onEditKeyResult(objective.id, kr.id)}
+                                      aria-label="Edit key result"
+                                      className="px-1 text-muted"
+                                    >
+                                      <Pencil size={12} />
+                                    </button>
+                                  </div>
+                                  {krExpanded ? (
+                                    <>
+                                      {actions.map((entry) => (
+                                        <ActionRow
+                                          key={entry.action.id}
+                                          entry={entry}
+                                          today={today}
+                                          grouped
+                                          onOpen={() => openAction(entry)}
+                                          onToggle={() => toggleAction(entry)}
+                                        />
+                                      ))}
+                                      {actions.length === 0 ? (
+                                        <p className="px-4 py-2 text-[13px] text-muted">
+                                          No key initiatives.
+                                        </p>
+                                      ) : null}
+                                      <button
+                                        type="button"
+                                        onClick={() => onAddAction(objective.id, kr.id)}
+                                        className="flex w-full items-center gap-1.5 border-t border-dashed border-rule py-2.5 pl-4 text-[12.5px] text-muted active:bg-paper/60"
+                                      >
+                                        <Plus size={13} /> Add key initiative
+                                      </button>
+                                    </>
+                                  ) : null}
+                                </div>
+                              );
+                            })}
+                            <button
+                              type="button"
+                              onClick={() => onAddKeyResult(objective.id)}
+                              className="mx-4 mt-2 flex w-[calc(100%-2rem)] items-center justify-center gap-1.5 border border-dashed border-rule py-2.5 text-[12.5px] text-muted active:bg-paper/60"
+                            >
+                              <Plus size={13} /> Add key result
+                            </button>
+                          </>
+                        ) : null}
+                      </div>
+                    );
+                  })
+                : null}
+
+              {companyExpanded && editableCompany ? (
+                <button
+                  type="button"
+                  onClick={() => onAddObjective(company.id)}
+                  className="mx-4 mt-3 flex w-[calc(100%-2rem)] items-center justify-center gap-1.5 border border-dashed border-rule py-2.5 text-[12.5px] text-muted active:bg-paper/60"
+                >
+                  <Plus size={13} /> Add team objective
+                </button>
+              ) : null}
+            </section>
+          );
+        })
+      )}
+
+      <button
+        type="button"
+        onClick={onAddCompany}
+        className="mx-4 mt-6 flex w-[calc(100%-2rem)] items-center justify-center gap-1.5 border border-dashed border-rule py-3 text-[13px] text-muted active:bg-paper/60"
+      >
+        <Plus size={14} /> Add company objective
+      </button>
     </div>
   );
 }
@@ -1447,6 +1799,26 @@ export function MobilePlanner({ onAdd }: { onAdd: (kind: AddKind) => void }) {
     setEdit({ type: "objective", objectiveId: id });
   };
 
+  const addAction = (objectiveId: string, krId: string) => {
+    const id = crypto.randomUUID();
+    const start = todayIso().startsWith(String(doc.year))
+      ? todayIso()
+      : `${doc.year}-01-05`;
+    update((draft) => {
+      const objective = draft.objectives.find((item) => item.id === objectiveId);
+      const kr = objective?.keyResults.find((item) => item.id === krId);
+      if (!kr) return;
+      kr.actions.push({
+        id,
+        title: "New key initiative",
+        start,
+        end: addDays(start, 4),
+        status: "planned",
+      });
+    });
+    select({ type: "action", id, objectiveId });
+  };
+
   const addCompanyObjective = () => {
     const id = crypto.randomUUID();
     const color =
@@ -1522,6 +1894,23 @@ export function MobilePlanner({ onAdd }: { onAdd: (kind: AddKind) => void }) {
             toggleAction={toggleAction}
           />
         ) : null}
+        {tab === "tree" ? (
+          <TreeView
+            doc={doc}
+            entries={entries}
+            openAction={openAction}
+            toggleAction={toggleAction}
+            onEditCompany={(companyId) => setEdit({ type: "company", companyId })}
+            onAddCompany={addCompanyObjective}
+            onEditObjective={(objectiveId) => setEdit({ type: "objective", objectiveId })}
+            onAddObjective={addObjective}
+            onEditKeyResult={(objectiveId, krId) =>
+              setEdit({ type: "keyResult", objectiveId, krId })
+            }
+            onAddKeyResult={addKeyResult}
+            onAddAction={addAction}
+          />
+        ) : null}
         {tab === "dates" ? (
           <DatesView
             doc={doc}
@@ -1554,6 +1943,7 @@ export function MobilePlanner({ onAdd }: { onAdd: (kind: AddKind) => void }) {
           [
             ["now", "Now", Compass],
             ["plan", "Plan", ListChecks],
+            ["tree", "Tree", ListTree],
             ["dates", "Dates", CalendarDays],
             ["okrs", "OKRs", Target],
           ] as const
