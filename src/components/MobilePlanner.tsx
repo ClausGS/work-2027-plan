@@ -1010,35 +1010,28 @@ function TreeView({
                     const teamExpanded = !collapsed.includes(teamKey);
                     const progress = objectiveProgress(objective);
                     return (
-                      <div key={objective.id} className="mt-4">
+                      <div key={objective.id}>
                         <div className="flex items-center gap-1">
                           <button
                             type="button"
                             aria-expanded={teamExpanded}
                             onClick={() => toggleSection(teamKey)}
-                            className="flex min-w-0 flex-1 items-start gap-2 px-4 pt-3 pb-2 text-left"
+                            className="flex min-w-0 flex-1 items-center gap-2 px-4 py-2.5 text-left"
                           >
-                            <span className="mt-1.5 shrink-0 text-muted">
+                            <span className="shrink-0 text-muted">
                               {teamExpanded ? <ChevronDown size={17} /> : <ChevronRight size={17} />}
                             </span>
                             <div className="min-w-0 flex-1">
                               <div className="font-mono text-[10px] text-muted">
                                 team objective
                               </div>
-                              <h3 className="mt-0.5 text-[20px] font-semibold leading-tight tracking-[-0.02em]">
+                              <h3 className="mt-0.5 text-[19px] font-semibold leading-tight tracking-[-0.02em]">
                                 {objective.title || "Untitled objective"}
                               </h3>
-                              <div className="mt-1.5 flex items-center gap-2">
-                                <Progress
-                                  value={progress}
-                                  color={companyPalette.base}
-                                  className="max-w-[170px]"
-                                />
-                                <span className="font-mono text-[11px] text-muted">
-                                  {Math.round(progress)}%
-                                </span>
-                              </div>
                             </div>
+                            <span className="shrink-0 font-mono text-[11px] text-muted">
+                              {Math.round(progress)}%
+                            </span>
                           </button>
                           <button
                             type="button"
@@ -1050,7 +1043,7 @@ function TreeView({
                               })
                             }
                             aria-label={`Actions for ${objective.title || "untitled objective"}`}
-                            className="mr-2 mt-3 shrink-0 p-1.5 text-muted active:text-ink"
+                            className="mr-2 shrink-0 p-1.5 text-muted active:text-ink"
                           >
                             <EllipsisVertical size={16} />
                           </button>
