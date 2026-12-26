@@ -150,11 +150,10 @@ function ActionRow({
   return (
     <div
       className="flex items-start gap-2.5 border-b border-rule/50 px-4 py-3 last:border-b-0"
-      style={
-        done
-          ? { backgroundColor: STATUS.implemented.soft, color: OBJECTIVE_COLORS.moss.deep }
-          : undefined
-      }
+      style={{
+        backgroundColor: STATUS[action.status].soft,
+        ...(done ? { color: OBJECTIVE_COLORS.moss.deep } : {}),
+      }}
     >
       <button
         type="button"

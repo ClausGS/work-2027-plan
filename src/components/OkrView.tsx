@@ -601,11 +601,9 @@ export function OkrView() {
                                             showComments &&
                                               "grid grid-cols-[minmax(0,1fr)_150px_minmax(0,1fr)]",
                                           )}
-                                          style={
-                                            action.status === "implemented"
-                                              ? { backgroundColor: "#E6EBE0" }
-                                              : undefined
-                                          }
+                                          style={{
+                                            backgroundColor: STATUS[action.status].soft,
+                                          }}
                                         >
                                           <div className="flex items-start gap-2.5 py-2.5 pl-10 pr-4">
                                           <button
