@@ -256,21 +256,23 @@ export function PlannerApp() {
       ) : null}
 
       <div className="flex min-h-0 flex-1">
-        <div className="hidden lg:flex">
-          {sidebarCollapsed ? (
-            <div className="flex w-11 shrink-0 flex-col items-center border-r border-rule bg-sheet py-2">
-              <IconButton
-                label="Show sidebar"
-                onClick={() => setSidebarCollapsed(false)}
-                className="border-rule bg-paper/50"
-              >
-                <PanelLeftOpen size={16} />
-              </IconButton>
-            </div>
-          ) : (
-            <Sidebar onCollapse={() => setSidebarCollapsed(true)} />
-          )}
-        </div>
+        {view === "timeline" ? (
+          <div className="hidden lg:flex">
+            {sidebarCollapsed ? (
+              <div className="flex w-11 shrink-0 flex-col items-center border-r border-rule bg-sheet py-2">
+                <IconButton
+                  label="Show sidebar"
+                  onClick={() => setSidebarCollapsed(false)}
+                  className="border-rule bg-paper/50"
+                >
+                  <PanelLeftOpen size={16} />
+                </IconButton>
+              </div>
+            ) : (
+              <Sidebar onCollapse={() => setSidebarCollapsed(true)} />
+            )}
+          </div>
+        ) : null}
 
         {sidebarOpen ? (
           <div className="fixed inset-0 z-50 flex lg:hidden">

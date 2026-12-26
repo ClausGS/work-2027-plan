@@ -239,7 +239,7 @@ export function OkrView() {
 
   return (
     <div className="h-full overflow-y-auto bg-paper">
-      <div className="mx-auto max-w-[1120px] px-5 py-7 md:px-8 md:py-9">
+      <div className="mx-auto max-w-[1240px] px-5 py-7 md:px-8 md:py-9">
         <div className="border-b border-ink/20 pb-4">
           <h1 className="text-[24px] font-semibold leading-none tracking-[-0.03em]">OKRs</h1>
         </div>
