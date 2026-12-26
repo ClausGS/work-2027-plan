@@ -24,13 +24,6 @@ export function AddDialog({ kind, onClose }: { kind: AddKind | null; onClose: ()
     ? todayIso()
     : `${doc.year}-01-05`;
 
-  const [title, setTitle] = useState("");
-  const [destination, setDestination] = useState("bau");
-  const [start, setStart] = useState(fallbackStart);
-  const [end, setEnd] = useState(addDays(fallbackStart, 4));
-  const [date, setDate] = useState(`${doc.year}-01-15`);
-  const [fixedKind, setFixedKind] = useState<FixedKind>("event");
-
   const krOptions = doc.objectives.flatMap((objective) =>
     objective.keyResults.map((kr) => ({
       id: kr.id,
@@ -38,12 +31,20 @@ export function AddDialog({ kind, onClose }: { kind: AddKind | null; onClose: ()
     })),
   );
 
+  const [title, setTitle] = useState("");
+  const [destination, setDestination] = useState(krOptions[0]?.id ?? "");
+  const [start, setStart] = useState(fallbackStart);
+  const [end, setEnd] = useState(addDays(fallbackStart, 4));
+  const [date, setDate] = useState(`${doc.year}-01-15`);
+  const [fixedKind, setFixedKind] = useState<FixedKind>("event");
+
   function submit(event: React.FormEvent) {
     event.preventDefault();
     const clean = title.trim();
     if (!clean) return;
 
     if (kind === "action") {
+      if (!destination) return;
       const id = crypto.randomUUID();
       update((draft) => {
         const action = {
@@ -53,20 +54,14 @@ export function AddDialog({ kind, onClose }: { kind: AddKind | null; onClose: ()
           end: end < start ? start : end,
           status: "planned" as const,
         };
-        if (destination === "bau") {
-          draft.bau.push(action);
-        } else {
-          for (const objective of draft.objectives) {
-            const kr = objective.keyResults.find((item) => item.id === destination);
-            if (kr) kr.actions.push(action);
-          }
+        for (const objective of draft.objectives) {
+          const kr = objective.keyResults.find((item) => item.id === destination);
+          if (kr) kr.actions.push(action);
         }
       });
-      if (destination !== "bau") {
-        const key = `kr:${destination}`;
-        if (usePlan.getState().collapsed.includes(key)) {
-          usePlan.getState().toggleCollapse(key);
-        }
+      const key = `kr:${destination}`;
+      if (usePlan.getState().collapsed.includes(key)) {
+        usePlan.getState().toggleCollapse(key);
       }
       select({ type: "action", id });
       jumpTo(start);
@@ -102,7 +97,7 @@ export function AddDialog({ kind, onClose }: { kind: AddKind | null; onClose: ()
       }
       description={
         kind === "action"
-          ? "Dated work that moves a key result. Business as usual is the fallback."
+          ? "Dated work that moves a key result."
           : kind === "milestone"
             ? "A date that matters on the year view. Keep the list short."
             : "Something immovable. Place it before the rest of the plan."
@@ -126,9 +121,10 @@ export function AddDialog({ kind, onClose }: { kind: AddKind | null; onClose: ()
             <select
               value={destination}
               onChange={(event) => setDestination(event.target.value)}
+              disabled={krOptions.length === 0}
               className={inputClass}
             >
-              <option value="bau">Business as usual</option>
+              {krOptions.length === 0 ? <option value="">No key results</option> : null}
               {krOptions.map((option) => (
                 <option key={option.id} value={option.id}>
                   {option.label}
@@ -188,7 +184,11 @@ export function AddDialog({ kind, onClose }: { kind: AddKind | null; onClose: ()
           <Button type="button" onClick={onClose}>
             Cancel
           </Button>
-          <Button type="submit" variant="primary" disabled={!title.trim()}>
+          <Button
+            type="submit"
+            variant="primary"
+            disabled={!title.trim() || (kind === "action" && !destination)}
+          >
             Add
           </Button>
         </div>

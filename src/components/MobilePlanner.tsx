@@ -178,7 +178,7 @@ function ActionRow({
             <span className="truncate">
               {objective
                 ? `${objective.title}${kr && !grouped ? ` · ${kr.title}` : ""}`
-                : "Business as usual"}
+                : "No objective"}
             </span>
           </span>
           <span
@@ -425,7 +425,6 @@ function PlanView({
       actions: visible.filter((entry) => entry.objective?.id === objective.id),
     }))
     .filter(({ actions }) => actions.length > 0 || (!needle && filter === "all"));
-  const bau = visible.filter((entry) => !entry.objective);
   const matchesCompany = (objective: Objective, companyId: string) =>
     companyId === "unassigned"
       ? !(doc.companyObjectives ?? []).some((company) => company.id === objective.companyId)
@@ -443,7 +442,6 @@ function PlanView({
     ...companyKeys,
     ...objectiveGroups.map(({ objective }) => objective.id),
   ];
-  if (bau.length) groupIds.push("bau");
   const allCollapsed = groupIds.every((id) => collapsed.includes(id));
 
   function toggleSection(id: string) {
@@ -722,12 +720,6 @@ function PlanView({
             );
           })}
 
-          {bau.length > 0 ? (
-            <section className="mt-6">
-              {groupHeader("bau", "Business as usual", OBJECTIVE_COLORS.steel.base)}
-              {!collapsed.includes("bau") && bau.map(renderAction)}
-            </section>
-          ) : null}
         </div>
       )}
     </div>
@@ -738,7 +730,6 @@ type TreeMenuTarget =
   | { kind: "company"; title: string; companyId: string }
   | { kind: "objective"; title: string; objectiveId: string }
   | { kind: "kr"; title: string; objectiveId: string; krId: string }
-  | { kind: "bau"; title: string }
   | { kind: "action"; title: string; entry: Entry };
 
 type TreeMenuAction = {
@@ -760,7 +751,6 @@ function TreeView({
   onEditKeyResult,
   onAddKeyResult,
   onAddAction,
-  onAddBau,
 }: {
   doc: ReturnType<typeof usePlan.getState>["doc"];
   entries: Entry[];
@@ -773,7 +763,6 @@ function TreeView({
   onEditKeyResult: (objectiveId: string, krId: string) => void;
   onAddKeyResult: (objectiveId: string) => void;
   onAddAction: (objectiveId: string, krId: string) => void;
-  onAddBau: () => void;
 }) {
   const today = todayIso();
   const [filter, setFilter] = useState<Filter>("all");
@@ -784,7 +773,6 @@ function TreeView({
   const filtering = filter !== "all" || Boolean(needle);
   const companies = doc.companyObjectives ?? [];
   const treeEntries = entries.filter((entry) => entry.objective);
-  const bauTotal = entries.filter((entry) => !entry.objective).length;
 
   const matchesFilter = (entry: Entry) => {
     if (filter === "open" && entry.action.status === "done") return false;
@@ -801,15 +789,6 @@ function TreeView({
     } ${company?.title ?? ""}`;
     return haystack.toLowerCase().includes(needle);
   });
-
-  const bauEntries = entries.filter((entry) => {
-    if (entry.objective || !matchesFilter(entry)) return false;
-    if (!needle) return true;
-    return entry.action.title.toLowerCase().includes(needle);
-  });
-
-  const bauKey = "section:bau";
-  const bauExpanded = !collapsed.includes(bauKey);
 
   const toggleSection = (key: string) =>
     setCollapsed((keys) =>
@@ -865,16 +844,6 @@ function TreeView({
         },
       ];
     }
-    if (target.kind === "bau") {
-      return [
-        {
-          label: "Add business as usual",
-          hint: "A dated item that is not tied to a key result",
-          Icon: Plus,
-          run: onAddBau,
-        },
-      ];
-    }
     return [
       {
         label: "Edit key initiative",
@@ -906,11 +875,9 @@ function TreeView({
     <div className="pb-8">
       <div className="px-4 pt-5">
         <h1 className="text-[36px] font-semibold leading-none tracking-[-0.035em]">Tree</h1>
-        <p className="mt-2 font-mono text-[13px] leading-relaxed text-muted">
+        <p className="mt-2 font-mono text-[13px] text-muted">
           {companies.length} company · {doc.objectives.length} team · {treeEntries.length} key
           initiatives
-          <br />
-          {bauTotal} in business as usual
         </p>
       </div>
 
@@ -1174,82 +1141,6 @@ function TreeView({
           );
         })
       )}
-
-      {!filtering || bauEntries.length > 0 ? (
-        <section
-          className="mt-6 border-l-[6px]"
-          style={{ borderColor: COMPANY_COLORS.graphite.base }}
-        >
-          <div
-            className="flex items-center gap-1"
-            style={{ backgroundColor: COMPANY_COLORS.graphite.soft }}
-          >
-            <button
-              type="button"
-              aria-expanded={bauExpanded}
-              onClick={() => toggleSection(bauKey)}
-              className="flex min-w-0 flex-1 items-center gap-2 px-4 py-2.5 text-left"
-            >
-              <span className="shrink-0" style={{ color: COMPANY_COLORS.graphite.deep }}>
-                {bauExpanded ? <ChevronDown size={18} /> : <ChevronRight size={18} />}
-              </span>
-              <div className="min-w-0 flex-1">
-                <div
-                  className="font-mono text-[10px] font-medium"
-                  style={{ color: COMPANY_COLORS.graphite.deep }}
-                >
-                  no key result
-                  <span className="text-muted">
-                    {" · "}
-                    {bauEntries.length} {bauEntries.length === 1 ? "initiative" : "initiatives"}
-                  </span>
-                </div>
-                <h2
-                  className="mt-0.5 text-[19px] font-semibold leading-tight"
-                  style={{ color: COMPANY_COLORS.graphite.deep }}
-                >
-                  Business as usual
-                </h2>
-              </div>
-            </button>
-            <button
-              type="button"
-              onClick={() => setMenu({ kind: "bau", title: "Business as usual" })}
-              aria-label="Actions for business as usual"
-              className="mr-2 shrink-0 p-1.5 text-muted active:text-ink"
-            >
-              <EllipsisVertical size={16} />
-            </button>
-          </div>
-
-          {bauExpanded ? (
-            bauEntries.length === 0 ? (
-              <p className="px-4 py-3 text-[13px] text-muted">
-                Nothing here yet. Use the ⋮ menu to add work that carries dates but does not
-                move a key result.
-              </p>
-            ) : (
-              bauEntries.map((entry) => (
-                <ActionRow
-                  key={entry.action.id}
-                  entry={entry}
-                  today={today}
-                  grouped
-                  onOpen={() => openAction(entry)}
-                  onToggle={() => toggleAction(entry)}
-                  onMenu={() =>
-                    setMenu({
-                      kind: "action",
-                      entry,
-                      title: entry.action.title || "Untitled initiative",
-                    })
-                  }
-                />
-              ))
-            )
-          ) : null}
-        </section>
-      ) : null}
 
       <button
         type="button"
@@ -2024,7 +1915,6 @@ export function MobilePlanner({ onAdd }: { onAdd: (kind: AddKind) => void }) {
         for (const action of kr.actions) list.push({ action, objective, kr });
       }
     }
-    for (const action of doc.bau) list.push({ action });
     return list;
   }, [doc]);
 
@@ -2040,8 +1930,6 @@ export function MobilePlanner({ onAdd }: { onAdd: (kind: AddKind) => void }) {
           if (action) apply(action);
         }
       }
-      const bau = draft.bau.find((item) => item.id === id);
-      if (bau) apply(bau);
     });
   };
 
@@ -2089,23 +1977,6 @@ export function MobilePlanner({ onAdd }: { onAdd: (kind: AddKind) => void }) {
       });
     });
     select({ type: "action", id, objectiveId });
-  };
-
-  const addBau = () => {
-    const id = crypto.randomUUID();
-    const start = todayIso().startsWith(String(doc.year))
-      ? todayIso()
-      : `${doc.year}-01-05`;
-    update((draft) => {
-      draft.bau.push({
-        id,
-        title: "New business as usual item",
-        start,
-        end: addDays(start, 4),
-        status: "planned",
-      });
-    });
-    select({ type: "action", id });
   };
 
   const addCompanyObjective = () => {
@@ -2190,7 +2061,6 @@ export function MobilePlanner({ onAdd }: { onAdd: (kind: AddKind) => void }) {
             }
             onAddKeyResult={addKeyResult}
             onAddAction={addAction}
-            onAddBau={addBau}
           />
         ) : null}
         {tab === "dates" ? (

@@ -998,12 +998,10 @@ export function Timeline() {
                         }
                         onChange={(start, end) =>
                           update((draft) => {
-                            const target = row.objective
-                              ? draft.objectives
-                                  .flatMap((o) => o.keyResults)
-                                  .flatMap((kr) => kr.actions)
-                                  .find((a) => a.id === row.action.id)
-                              : draft.bau.find((a) => a.id === row.action.id);
+                            const target = draft.objectives
+                              .flatMap((o) => o.keyResults)
+                              .flatMap((kr) => kr.actions)
+                              .find((a) => a.id === row.action.id);
                             if (target) {
                               target.start = start;
                               target.end = end;

@@ -18,8 +18,7 @@ function locateAction(
       if (action) return { action, objective, kr };
     }
   }
-  const action = doc.bau.find((item) => item.id === id);
-  return action ? { action } : null;
+  return null;
 }
 
 const FIXED_KINDS: { value: FixedKind; label: string }[] = [
@@ -35,7 +34,6 @@ function removeActionFromDraft(draft: PlanDoc, id: string) {
       kr.actions = kr.actions.filter((action) => action.id !== id);
     }
   }
-  draft.bau = draft.bau.filter((action) => action.id !== id);
 }
 
 export function DetailDrawer() {
@@ -133,8 +131,6 @@ export function DetailDrawer() {
                   rows={2}
                   onChange={(event) =>
                     update((draft) => {
-                      const target = draft.bau.find((item) => item.id === action.id);
-                      if (target) target.title = event.target.value;
                       for (const obj of draft.objectives) {
                         for (const kr of obj.keyResults) {
                           const item = kr.actions.find((a) => a.id === action.id);
@@ -167,8 +163,6 @@ export function DetailDrawer() {
                                 if (item) item.status = status;
                               }
                             }
-                            const item = draft.bau.find((a) => a.id === action.id);
-                            if (item) item.status = status;
                           })
                         }
                         className={clsx(
@@ -206,8 +200,6 @@ export function DetailDrawer() {
                             if (item) apply(item);
                           }
                         }
-                        const item = draft.bau.find((a) => a.id === action.id);
-                        if (item) apply(item);
                       })
                     }
                     className={inputClass}
@@ -229,8 +221,6 @@ export function DetailDrawer() {
                             if (item) apply(item);
                           }
                         }
-                        const item = draft.bau.find((a) => a.id === action.id);
-                        if (item) apply(item);
                       })
                     }
                     className={inputClass}
@@ -251,8 +241,6 @@ export function DetailDrawer() {
                           if (item) item.notes = event.target.value;
                         }
                       }
-                      const item = draft.bau.find((a) => a.id === action.id);
-                      if (item) item.notes = event.target.value;
                     })
                   }
                   className={`${inputClass} resize-y`}
@@ -281,8 +269,6 @@ export function DetailDrawer() {
                                 if (target) apply(target);
                               }
                             }
-                            const target = draft.bau.find((a) => a.id === action.id);
-                            if (target) apply(target);
                           })
                         }
                         className={clsx(
@@ -316,8 +302,6 @@ export function DetailDrawer() {
                                 if (target) apply(target);
                               }
                             }
-                            const target = draft.bau.find((a) => a.id === action.id);
-                            if (target) apply(target);
                           })
                         }
                         className="-m-1 flex size-7 items-center justify-center rounded-[2px] opacity-60 transition-opacity hover:text-accent lg:opacity-0 lg:group-hover:opacity-100"
@@ -348,8 +332,6 @@ export function DetailDrawer() {
                           if (target) apply(target);
                         }
                       }
-                      const target = draft.bau.find((a) => a.id === action.id);
-                      if (target) apply(target);
                     });
                   }}
                 >

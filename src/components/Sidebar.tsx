@@ -173,17 +173,6 @@ export function Sidebar({
         }
       }
     }
-    for (const action of doc.bau) {
-      if (action.title.toLowerCase().includes(normalized)) {
-        results.push({
-          key: `bau-${action.id}`,
-          title: action.title,
-          date: formatRange(action.start, action.end),
-          selection: { type: "action", id: action.id },
-          color: "#6B726B",
-        });
-      }
-    }
     for (const milestone of doc.milestones) {
       if (milestone.title.toLowerCase().includes(normalized)) {
         results.push({
@@ -461,28 +450,6 @@ export function Sidebar({
                 </div>
               );
             })}
-
-            <SectionHeader
-              label="Business as usual"
-              count={doc.bau.length}
-              collapsed={collapsedSet.has("section:bau")}
-              onToggle={() => toggleCollapse("section:bau")}
-            />
-            {!collapsedSet.has("section:bau")
-              ? doc.bau.map((action) => (
-                  <ActionRow
-                    key={action.id}
-                    title={action.title}
-                    date={formatRange(action.start, action.end)}
-                    color={STATUS[action.status].color}
-                    indent={1}
-                    selected={selection?.type === "action" && selection.id === action.id}
-                    onClick={() =>
-                      open({ type: "action", id: action.id }, action.start)
-                    }
-                  />
-                ))
-              : null}
 
             <SectionHeader
               label="Milestones"

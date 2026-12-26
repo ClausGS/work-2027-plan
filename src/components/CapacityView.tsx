@@ -15,12 +15,9 @@ export function CapacityView() {
   const perWeek = weeksWorked > 0 ? project / weeksWorked : 0;
   const perQuarter = project / 4;
 
-  const actions = [
-    ...doc.objectives.flatMap((objective) =>
-      objective.keyResults.flatMap((kr) => kr.actions),
-    ),
-    ...doc.bau,
-  ];
+  const actions = doc.objectives.flatMap((objective) =>
+    objective.keyResults.flatMap((kr) => kr.actions),
+  );
 
   const quarters = ([1, 2, 3, 4] as const).map((q) => {
     const range = quarterRange(doc.year, q);

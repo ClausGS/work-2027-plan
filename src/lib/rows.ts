@@ -10,7 +10,7 @@ import type {
   PlanDoc,
 } from "./types";
 
-export type SectionKey = "milestones" | "objectives" | "bau" | "fixed";
+export type SectionKey = "milestones" | "objectives" | "fixed";
 
 export type Row =
   | { kind: "milestones"; key: string; milestones: Milestone[]; height: number }
@@ -89,7 +89,6 @@ export function objectiveBounds(objective: Objective): { start: string; end: str
 
 export function buildRows(doc: PlanDoc, collapsed: Set<string>): Row[] {
   const rows: Row[] = [];
-  const bauCollapsed = collapsed.has("section:bau");
   const fixedCollapsed = collapsed.has("section:fixed");
 
   rows.push({
@@ -175,36 +174,6 @@ export function buildRows(doc: PlanDoc, collapsed: Set<string>): Row[] {
         });
       }
     }
-    }
-  }
-
-  rows.push({
-    kind: "section",
-    key: "section:bau",
-    section: "bau",
-    label: "Business as usual",
-    hint: "The recurring work that is not an objective",
-    count: doc.bau.length,
-    collapsed: bauCollapsed,
-    height: 34,
-  });
-
-  if (!bauCollapsed) {
-    if (doc.bau.length === 0) {
-      rows.push({
-        kind: "empty",
-        key: "empty:bau",
-        label: "No recurring work scheduled.",
-        height: 30,
-      });
-    }
-    for (const action of doc.bau) {
-      rows.push({
-        kind: "action",
-        key: `action:${action.id}`,
-        action,
-        height: 34,
-      });
     }
   }
 
