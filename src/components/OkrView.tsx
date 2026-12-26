@@ -764,41 +764,25 @@ function ObjectiveDialog({
       description="The outcome a department commits to for the year."
     >
       <form onSubmit={save} className="space-y-4">
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Company objective">
-            <select
-              value={companyId}
-              onChange={(event) => setCompanyId(event.target.value)}
-              className={inputClass}
-            >
-              {role?.kind === "admin" ? <option value="">Unassigned</option> : null}
-              {(doc.companyObjectives ?? []).map((company) => (
-                <option key={company.id} value={company.id}>
-                  {company.title}
-                </option>
-              ))}
-            </select>
-          </Field>
+        <Field
+          label="Company objective"
+          hint="Chosen from the company objectives the CEO has set."
+        >
+          <select
+            value={companyId}
+            onChange={(event) => setCompanyId(event.target.value)}
+            className={inputClass}
+          >
+            {role?.kind === "admin" ? <option value="">Unassigned</option> : null}
+            {(doc.companyObjectives ?? []).map((company) => (
+              <option key={company.id} value={company.id}>
+                {company.title}
+              </option>
+            ))}
+          </select>
+        </Field>
 
-          {role?.kind === "admin" ? (
-            <Field label="Department">
-              <select
-                value={departmentId}
-                onChange={(event) => setDepartmentId(event.target.value)}
-                className={inputClass}
-              >
-                <option value="">Unassigned</option>
-                {(doc.departments ?? []).map((department: Department) => (
-                  <option key={department.id} value={department.id}>
-                    {department.name}
-                  </option>
-                ))}
-              </select>
-            </Field>
-          ) : null}
-        </div>
-
-        <Field label="Title">
+        <Field label="Department objective" hint="Written by this department.">
           <input
             autoFocus
             value={title}
@@ -807,6 +791,23 @@ function ObjectiveDialog({
             className={inputClass}
           />
         </Field>
+
+        {role?.kind === "admin" ? (
+          <Field label="Owner department">
+            <select
+              value={departmentId}
+              onChange={(event) => setDepartmentId(event.target.value)}
+              className={inputClass}
+            >
+              <option value="">Unassigned</option>
+              {(doc.departments ?? []).map((department: Department) => (
+                <option key={department.id} value={department.id}>
+                  {department.name}
+                </option>
+              ))}
+            </select>
+          </Field>
+        ) : null}
 
         <div className="flex justify-end gap-2 border-t border-rule pt-3.5">
           <Button type="button" onClick={onClose}>

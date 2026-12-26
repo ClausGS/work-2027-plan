@@ -1254,10 +1254,13 @@ function EditSheet({
                   </option>
                 ))}
               </select>
+              <span className="mt-1 block text-[11px] text-muted">
+                Chosen from the company objectives the CEO has set.
+              </span>
             </label>
 
             <label className="mt-4 block">
-              <span className={fieldLabel}>Title</span>
+              <span className={fieldLabel}>Department objective</span>
               <AutoTextarea
                 autoFocus
                 minRows={1}
@@ -1269,11 +1272,14 @@ function EditSheet({
                 }
                 className={field}
               />
+              <span className="mt-1 block text-[11px] text-muted">
+                Written by this department.
+              </span>
             </label>
 
             {role?.kind === "admin" ? (
               <label className="mt-4 block">
-                <span className={fieldLabel}>Department</span>
+                <span className={fieldLabel}>Owner department</span>
                 <select
                   value={objective.departmentId ?? ""}
                   onChange={(event) =>
