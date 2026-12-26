@@ -15,7 +15,8 @@ import {
 } from "lucide-react";
 import clsx from "clsx";
 import { usePlan } from "@/lib/store";
-import { OBJECTIVE_COLORS, STATUS } from "@/lib/colors";
+import { COMPANY_COLORS, OBJECTIVE_COLORS, STATUS } from "@/lib/colors";
+import { getCompanyGroups } from "@/lib/companies";
 import { actionBounds, krCounts, krProgress, objectiveProgress } from "@/lib/rows";
 import { formatRange, formatShort } from "@/lib/date";
 import type { Selection } from "@/lib/types";
@@ -116,6 +117,7 @@ export function Sidebar({
   const [query, setQuery] = useState("");
   const normalized = query.trim().toLowerCase();
   const collapsedSet = useMemo(() => new Set(collapsed), [collapsed]);
+  const companyGroups = useMemo(() => getCompanyGroups(doc), [doc]);
   const treeKeys = useMemo(
     () =>
       doc.objectives.flatMap((objective) => [
@@ -319,8 +321,36 @@ export function Sidebar({
                   Go to OKRs
                 </button>
               </div>
-            ) : (
-              doc.objectives.map((objective) => {
+            ) : null}
+
+            {companyGroups.map(({ company, objectives }) => {
+              const companyPalette = COMPANY_COLORS[company.color];
+              return (
+                <div key={company.id} className="mt-3">
+                  <div
+                    className="mx-2 flex items-center gap-2 border-l-[4px] px-2 py-1.5"
+                    style={{
+                      borderColor: companyPalette.base,
+                      backgroundColor: companyPalette.soft,
+                    }}
+                  >
+                    <div className="min-w-0">
+                      <div className="font-mono text-[8px] text-muted">company objective</div>
+                      <div
+                        className="truncate text-[11px] font-semibold"
+                        style={{ color: companyPalette.deep }}
+                      >
+                        {company.title}
+                      </div>
+                    </div>
+                    <span className="ml-auto font-mono text-[9px] text-muted">
+                      {objectives.length}
+                    </span>
+                  </div>
+                  {objectives.length === 0 ? (
+                    <p className="px-3 py-2 text-[10.5px] text-muted">No team objectives.</p>
+                  ) : (
+                    objectives.map((objective) => {
                 const objectiveKey = `obj:${objective.id}`;
                 const objCollapsed = collapsedSet.has(objectiveKey);
                 const palette = OBJECTIVE_COLORS[objective.color];
@@ -426,8 +456,11 @@ export function Sidebar({
                       : null}
                   </div>
                 );
-              })
-            )}
+                    })
+                  )}
+                </div>
+              );
+            })}
 
             <SectionHeader
               label="Business as usual"

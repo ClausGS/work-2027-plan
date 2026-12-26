@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import clsx from "clsx";
 import { usePlan } from "@/lib/store";
-import { OBJECTIVE_COLORS } from "@/lib/colors";
+import { COMPANY_COLORS, OBJECTIVE_COLORS } from "@/lib/colors";
 import { buildRows, krCounts, krProgress, objectiveBounds, objectiveProgress } from "@/lib/rows";
 import {
   clamp,
@@ -781,6 +781,46 @@ export function Timeline() {
                         </span>
                       ) : null}
                     </div>
+                  </div>
+                );
+              }
+
+              if (row.kind === "company") {
+                const palette = COMPANY_COLORS[row.company.color];
+                return (
+                  <div
+                    key={row.key}
+                    className="relative flex border-b border-rule/70"
+                    style={{ height: row.height }}
+                  >
+                    <div
+                      className="sticky left-0 z-20 flex shrink-0 items-center gap-2 border-r border-rule px-3"
+                      style={{
+                        width: LABEL_WIDTH,
+                        borderLeft: `6px solid ${palette.base}`,
+                        backgroundColor: palette.soft,
+                      }}
+                    >
+                      <div className="min-w-0">
+                        <div className="font-mono text-[8px] text-muted">company objective</div>
+                        <div
+                          className="truncate text-[11.5px] font-semibold"
+                          style={{ color: palette.deep }}
+                        >
+                          {row.company.title}
+                        </div>
+                      </div>
+                      <span className="ml-auto font-mono text-[9px] text-muted">
+                        {row.count}
+                      </span>
+                    </div>
+                    <div
+                      className="relative shrink-0"
+                      style={{
+                        width: contentWidth,
+                        backgroundColor: `${palette.soft}80`,
+                      }}
+                    />
                   </div>
                 );
               }

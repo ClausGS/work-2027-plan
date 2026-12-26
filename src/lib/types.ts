@@ -2,6 +2,14 @@ export type Status = "planned" | "active" | "done" | "blocked";
 
 export type ColorKey = "slate" | "moss" | "ochre" | "plum" | "steel";
 
+export type CompanyColor = "navy" | "forest" | "oxblood" | "umber" | "graphite";
+
+export interface CompanyObjective {
+  id: string;
+  title: string;
+  color: CompanyColor;
+}
+
 export type FixedKind = "event" | "factory" | "holiday" | "review";
 
 export interface ChecklistItem {
@@ -32,6 +40,7 @@ export interface Objective {
   title: string;
   color: ColorKey;
   quarter: 0 | 1 | 2 | 3 | 4;
+  companyId?: string;
   keyResults: KeyResult[];
 }
 
@@ -65,6 +74,7 @@ export interface PlanDoc {
   year: number;
   title: string;
   updatedAt: string;
+  companyObjectives?: CompanyObjective[];
   objectives: Objective[];
   bau: Action[];
   milestones: Milestone[];

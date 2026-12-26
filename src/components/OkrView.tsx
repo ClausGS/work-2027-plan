@@ -1,12 +1,36 @@
 "use client";
 
-import { Plus, Trash2 } from "lucide-react";
+import { useState } from "react";
+import { Pencil, Plus, Trash2 } from "lucide-react";
 import { usePlan } from "@/lib/store";
-import { COLOR_ORDER, OBJECTIVE_COLORS, STATUS, STATUS_ORDER } from "@/lib/colors";
+import {
+  COMPANY_COLORS,
+  COMPANY_COLOR_ORDER,
+  COLOR_ORDER,
+  OBJECTIVE_COLORS,
+  STATUS,
+  STATUS_ORDER,
+} from "@/lib/colors";
+import { getCompanyGroups } from "@/lib/companies";
 import { krProgress, objectiveProgress } from "@/lib/rows";
 import { addDays, todayIso } from "@/lib/date";
-import type { ColorKey, KeyResult, Objective, Status } from "@/lib/types";
-import { AutoTextarea, Button, DangerButton, Progress } from "./ui";
+import type {
+  ColorKey,
+  CompanyColor,
+  CompanyObjective,
+  KeyResult,
+  Objective,
+  Status,
+} from "@/lib/types";
+import {
+  AutoTextarea,
+  Button,
+  DangerButton,
+  Dialog,
+  Field,
+  inputClass,
+  Progress,
+} from "./ui";
 
 function nextDate(docYear: number): string {
   const today = todayIso();
@@ -16,9 +40,10 @@ function nextDate(docYear: number): string {
 export function OkrView() {
   const doc = usePlan((state) => state.doc);
   const update = usePlan((state) => state.update);
+  const [companyEditor, setCompanyEditor] = useState<CompanyObjective | "new" | null>(null);
+  const groups = getCompanyGroups(doc);
 
-  const addObjective = () => {
-    if (doc.objectives.length >= 4) return;
+  const addTeamObjective = (companyId: string) => {
     const color = COLOR_ORDER[doc.objectives.length % COLOR_ORDER.length];
     update((draft) => {
       draft.objectives.push({
@@ -26,6 +51,7 @@ export function OkrView() {
         title: "",
         color,
         quarter: 0,
+        companyId,
         keyResults: [],
       });
     });
@@ -36,86 +62,204 @@ export function OkrView() {
       <div className="mx-auto max-w-[1240px] px-5 py-7 md:px-8 md:py-9">
         <div className="flex flex-wrap items-end justify-between gap-4 border-b border-ink/20 pb-4">
           <div>
-            <h1 className="text-[24px] font-semibold leading-none tracking-[-0.03em]">Objectives</h1>
-            <p className="mt-2 max-w-[62ch] text-[12.5px] leading-relaxed text-muted">
-              Each objective holds the key results that prove it. Lead with one per quarter and
-              keep the others sustaining. If a key result cannot be counted, it is not a key result.
+            <h1 className="text-[24px] font-semibold leading-none tracking-[-0.03em]">OKRs</h1>
+            <p className="mt-2 max-w-[68ch] text-[12.5px] leading-relaxed text-muted">
+              Company objectives hold team objectives. Team objectives hold key results and key
+              initiatives. Lead with one team objective per quarter and keep the others sustaining.
             </p>
           </div>
           <div className="flex items-center gap-3">
-            <span className="font-mono text-[10.5px] text-muted">{doc.objectives.length}/4</span>
-            <Button
-              variant="primary"
-              size="sm"
-              onClick={addObjective}
-              disabled={doc.objectives.length >= 4}
-              title={doc.objectives.length >= 4 ? "Four is the ceiling" : "Add an objective"}
-            >
-              <Plus size={14} /> Add objective
+            <span className="font-mono text-[10.5px] text-muted">
+              {doc.objectives.length} team objectives
+            </span>
+            <Button variant="primary" size="sm" onClick={() => setCompanyEditor("new")}>
+              <Plus size={14} /> Add company objective
             </Button>
           </div>
         </div>
 
-        {doc.objectives.length === 0 ? (
-          <div className="mt-14 grid gap-10 md:grid-cols-[1fr_320px]">
-            <div>
-              <p className="font-mono text-[10.5px] text-muted">January · weeks 1–2</p>
-              <h2 className="mt-3 max-w-[24ch] text-[28px] font-semibold leading-[1.12] tracking-[-0.035em]">
-                The year is waiting for the outcomes that matter.
-              </h2>
-              <p className="mt-4 max-w-[52ch] text-[13px] leading-relaxed text-muted">
-                Your job description and OKRs are being settled in the first two weeks of January.
-                When they land, write one objective per column, give each measurable key results,
-                and schedule the key initiatives that move them.
-              </p>
-              <Button variant="primary" className="mt-6" onClick={addObjective}>
-                <Plus size={14} /> Add the first objective
-              </Button>
-            </div>
-            <div className="border-l border-rule pl-5">
-              <p className="text-[10.5px] font-medium tracking-[0.02em] text-muted">
-                How the pieces connect
-              </p>
-              <ol className="mt-3 space-y-3 text-[12px] leading-relaxed text-muted">
-                <li>
-                  <span className="font-medium text-ink">Objective</span> — the outcome you want by
-                  a quarter.
-                </li>
-                <li>
-                  <span className="font-medium text-ink">Key result</span> — a number and a date
-                  that prove it happened.
-                </li>
-                <li>
-                  <span className="font-medium text-ink">Key initiative</span> — the dated work on
-                  the timeline that moves the number.
-                </li>
-              </ol>
-            </div>
-          </div>
-        ) : (
-          <div className="mt-7 grid grid-cols-1 gap-y-10 min-[1120px]:grid-cols-2 min-[1500px]:grid-cols-4 min-[1120px]:gap-x-8">
-            {doc.objectives.map((objective) => (
-              <ObjectiveColumn key={objective.id} objective={objective} docYear={doc.year} />
-            ))}
-            {Array.from({ length: Math.max(0, 4 - doc.objectives.length) }).map((_, index) => (
-              <section
-                key={`slot-${index}`}
-                className="border-t border-dashed border-rule pt-4"
+        {groups.map(({ company, objectives }) => {
+          const palette = COMPANY_COLORS[company.color];
+          const editable = company.id !== "unassigned";
+          return (
+            <section
+              key={company.id}
+              className="mt-8 border-l-[6px] pl-4"
+              style={{ borderColor: palette.base }}
+            >
+              <div
+                className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-2"
+                style={{ backgroundColor: palette.soft }}
               >
-                <span className="font-mono text-[9.5px] text-muted">open slot</span>
-                <button
-                  type="button"
-                  onClick={addObjective}
-                  className="mt-3 flex w-full items-center justify-center gap-1.5 border border-dashed border-rule py-2 text-[11.5px] text-muted transition-colors hover:border-ink/30 hover:text-ink"
+                <span
+                  className="font-mono text-[9px] font-medium tracking-[0.02em]"
+                  style={{ color: palette.deep }}
                 >
-                  <Plus size={12} /> Add objective
-                </button>
-              </section>
-            ))}
-          </div>
-        )}
+                  company objective
+                </span>
+                <h2
+                  className="text-[19px] font-semibold tracking-[-0.02em]"
+                  style={{ color: palette.deep }}
+                >
+                  {company.title}
+                </h2>
+                <span className="font-mono text-[9.5px] text-muted">
+                  {objectives.length} team {objectives.length === 1 ? "objective" : "objectives"}
+                </span>
+                {editable ? (
+                  <button
+                    type="button"
+                    onClick={() => setCompanyEditor(company)}
+                    aria-label="Edit company objective"
+                    className="ml-auto p-1 text-muted transition-colors hover:text-ink"
+                  >
+                    <Pencil size={13} />
+                  </button>
+                ) : null}
+              </div>
+
+              <div className="mt-5 grid grid-cols-1 gap-y-10 min-[1120px]:grid-cols-2 min-[1500px]:grid-cols-4 min-[1120px]:gap-x-8">
+                {objectives.map((objective) => (
+                  <ObjectiveColumn key={objective.id} objective={objective} docYear={doc.year} />
+                ))}
+                {editable ? (
+                  <button
+                    type="button"
+                    onClick={() => addTeamObjective(company.id)}
+                    className="flex min-h-[150px] flex-col items-center justify-center gap-2 border border-dashed border-rule text-[12px] text-muted transition-colors hover:border-ink/30 hover:text-ink"
+                  >
+                    <Plus size={16} />
+                    Add team objective
+                  </button>
+                ) : null}
+              </div>
+            </section>
+          );
+        })}
+
+        {companyEditor ? (
+          <CompanyDialog
+            key={companyEditor === "new" ? "new-company" : companyEditor.id}
+            initial={companyEditor}
+            onClose={() => setCompanyEditor(null)}
+          />
+        ) : null}
       </div>
     </div>
+  );
+}
+
+function CompanyDialog({
+  initial,
+  onClose,
+}: {
+  initial: CompanyObjective | "new";
+  onClose: () => void;
+}) {
+  const doc = usePlan((state) => state.doc);
+  const update = usePlan((state) => state.update);
+  const isNew = initial === "new";
+  const company = isNew ? null : initial;
+  const [title, setTitle] = useState(company?.title ?? "");
+  const [color, setColor] = useState<CompanyColor>(company?.color ?? COMPANY_COLOR_ORDER[0]);
+  const teamCount = company
+    ? doc.objectives.filter((objective) => objective.companyId === company.id).length
+    : 0;
+
+  const save = (event: React.FormEvent) => {
+    event.preventDefault();
+    const clean = title.trim();
+    if (!clean) return;
+    update((draft) => {
+      draft.companyObjectives ??= [];
+      if (company) {
+        const item = draft.companyObjectives.find((entry) => entry.id === company.id);
+        if (item) {
+          item.title = clean;
+          item.color = color;
+        }
+      } else {
+        draft.companyObjectives.push({ id: crypto.randomUUID(), title: clean, color });
+      }
+    });
+    onClose();
+  };
+
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      title={isNew ? "Add company objective" : "Edit company objective"}
+      description="The company-level outcome. Team objectives sit underneath it."
+    >
+      <form onSubmit={save} className="space-y-4">
+        <Field label="Title">
+          <input
+            autoFocus
+            value={title}
+            onChange={(event) => setTitle(event.target.value)}
+            placeholder="Increase Customer Switching Costs"
+            className={inputClass}
+          />
+        </Field>
+
+        <div>
+          <span className="mb-1.5 block text-[11px] font-medium tracking-[0.02em] text-muted">
+            Colour band
+          </span>
+          <div className="flex items-center gap-2">
+            {COMPANY_COLOR_ORDER.map((key) => (
+              <button
+                key={key}
+                type="button"
+                aria-label={COMPANY_COLORS[key].label}
+                aria-pressed={color === key}
+                onClick={() => setColor(key)}
+                className="size-8 rounded-[3px] border-2"
+                style={{
+                  backgroundColor: COMPANY_COLORS[key].base,
+                  borderColor: color === key ? "#15181A" : "transparent",
+                }}
+              />
+            ))}
+          </div>
+        </div>
+
+        <div className="flex justify-end gap-2 border-t border-rule pt-3.5">
+          <Button type="button" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button type="submit" variant="primary" disabled={!title.trim()}>
+            {isNew ? "Add company objective" : "Save"}
+          </Button>
+        </div>
+      </form>
+
+      {company ? (
+        <div className="mt-4 border-t border-rule pt-3">
+          <p className="text-[11.5px] leading-relaxed text-muted">
+            Deleting this company objective leaves its {teamCount} team{" "}
+            {teamCount === 1 ? "objective" : "objectives"} unassigned.
+          </p>
+          <DangerButton
+            className="mt-2"
+            onConfirm={() => {
+              update((draft) => {
+                draft.companyObjectives = (draft.companyObjectives ?? []).filter(
+                  (entry) => entry.id !== company.id,
+                );
+                for (const objective of draft.objectives) {
+                  if (objective.companyId === company.id) objective.companyId = undefined;
+                }
+              });
+              onClose();
+            }}
+          >
+            Delete company objective
+          </DangerButton>
+        </div>
+      ) : null}
+    </Dialog>
   );
 }
 

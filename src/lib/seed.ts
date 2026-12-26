@@ -10,6 +10,13 @@ export const SEED: PlanDoc = {
   year: 2027,
   title: "Work 2027",
   updatedAt: "2026-12-18T00:00:00.000Z",
+  companyObjectives: [
+    {
+      id: "company-switching",
+      title: "Increase Customer Switching Costs",
+      color: "navy",
+    },
+  ],
   objectives: [],
   bau: [
     {

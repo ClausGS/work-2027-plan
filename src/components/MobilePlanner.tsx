@@ -20,7 +20,14 @@ import {
 } from "lucide-react";
 import clsx from "clsx";
 import { usePlan } from "@/lib/store";
-import { COLOR_ORDER, OBJECTIVE_COLORS, STATUS } from "@/lib/colors";
+import {
+  COMPANY_COLORS,
+  COMPANY_COLOR_ORDER,
+  COLOR_ORDER,
+  OBJECTIVE_COLORS,
+  STATUS,
+} from "@/lib/colors";
+import { getCompanyGroups } from "@/lib/companies";
 import { krCounts, krProgress, objectiveProgress } from "@/lib/rows";
 import {
   addDays,
@@ -31,7 +38,13 @@ import {
   quarterRange,
   todayIso,
 } from "@/lib/date";
-import type { Action, FixedDate, KeyResult, Milestone, Objective } from "@/lib/types";
+import type {
+  Action,
+  FixedDate,
+  KeyResult,
+  Milestone,
+  Objective,
+} from "@/lib/types";
 import type { AddKind } from "./Header";
 import { AutoTextarea, Progress } from "./ui";
 
@@ -39,9 +52,11 @@ type Entry = { action: Action; objective?: Objective; kr?: KeyResult };
 type Tab = "now" | "plan" | "dates" | "okrs";
 type PlanMode = "date" | "objective";
 type Filter = "open" | "all" | "done";
-type EditTarget =
+type ObjectiveEditTarget =
   | { type: "objective"; objectiveId: string }
   | { type: "keyResult"; objectiveId: string; krId: string };
+
+type EditTarget = { type: "company"; companyId: string } | ObjectiveEditTarget;
 
 const FIXED_LABEL: Record<FixedDate["kind"], string> = {
   event: "Event",
@@ -672,123 +687,322 @@ function DatesView({
 
 function OkrsView({
   doc,
+  onEditCompany,
+  onAddCompany,
   onEditObjective,
   onEditKeyResult,
   onAddKeyResult,
   onAddObjective,
 }: {
   doc: ReturnType<typeof usePlan.getState>["doc"];
+  onEditCompany: (companyId: string) => void;
+  onAddCompany: () => void;
   onEditObjective: (objectiveId: string) => void;
   onEditKeyResult: (objectiveId: string, krId: string) => void;
   onAddKeyResult: (objectiveId: string) => void;
-  onAddObjective: () => void;
+  onAddObjective: (companyId: string) => void;
 }) {
+  const groups = getCompanyGroups(doc);
+
   return (
     <div className="pb-8">
       <div className="px-4 pt-5">
         <h1 className="text-[36px] font-semibold leading-none tracking-[-0.035em]">OKRs</h1>
         <p className="mt-2 font-mono text-[13px] text-muted">
-          {doc.objectives.length === 0
-            ? "No objectives yet"
-            : `${doc.objectives.length} objectives · tap to edit`}
+          {doc.objectives.length} team objectives ·{" "}
+          {(doc.companyObjectives ?? []).length} company objectives
         </p>
       </div>
 
-      {doc.objectives.length === 0 ? (
-        <div className="mt-10 px-4 text-center">
-          <p className="text-[14px] text-muted">No objectives yet.</p>
-          <button
-            type="button"
-            onClick={onAddObjective}
-            className="mt-4 flex h-11 w-full items-center justify-center gap-1.5 rounded-[2px] bg-ink text-[15px] font-medium text-sheet"
-          >
-            <Plus size={15} /> Add objective
-          </button>
-        </div>
-      ) : (
-        <>
-      {doc.objectives.map((objective) => {
-        const palette = OBJECTIVE_COLORS[objective.color];
-        const progress = objectiveProgress(objective);
+      {groups.map(({ company, objectives }) => {
+        const companyPalette = COMPANY_COLORS[company.color];
+        const editable = company.id !== "unassigned";
         return (
-          <section key={objective.id} className="mt-6">
+          <section
+            key={company.id}
+            className="mt-6 border-l-[6px]"
+            style={{ borderColor: companyPalette.base }}
+          >
             <button
               type="button"
-              onClick={() => onEditObjective(objective.id)}
-              className="block w-full border-t-[3px] px-4 pt-3 text-left active:bg-paper/60"
-              style={{ borderColor: palette.base }}
+              disabled={!editable}
+              onClick={() => editable && onEditCompany(company.id)}
+              className="flex w-full flex-wrap items-center gap-x-2 gap-y-1 px-4 py-2.5 text-left active:bg-paper/60"
+              style={{ backgroundColor: companyPalette.soft }}
             >
-              <div className="flex items-baseline justify-between gap-2">
-                <span className="font-mono text-[12.5px] text-muted">
-                  {objective.quarter ? `Lead Q${objective.quarter}` : "Sustaining"}
-                </span>
-                <span className="flex shrink-0 items-center gap-1.5 font-mono text-[12px] text-muted">
-                  {Math.round(progress)}%
-                  <Pencil size={13} className="text-muted/50" />
-                </span>
-              </div>
-              <h2 className="mt-1 text-[26px] font-semibold leading-tight tracking-[-0.02em]">
-                {objective.title || "Untitled objective"}
+              <span
+                className="font-mono text-[10px] font-medium"
+                style={{ color: companyPalette.deep }}
+              >
+                company objective
+              </span>
+              <h2
+                className="text-[20px] font-semibold leading-tight tracking-[-0.02em]"
+                style={{ color: companyPalette.deep }}
+              >
+                {company.title}
               </h2>
-              <div className="mt-2">
-                <Progress value={progress} color={palette.base} />
-              </div>
+              <span className="font-mono text-[11.5px] text-muted">
+                {objectives.length} team {objectives.length === 1 ? "objective" : "objectives"}
+              </span>
+              {editable ? (
+                <Pencil size={13} className="ml-auto text-muted/50" />
+              ) : null}
             </button>
 
-            <div className="mt-3">
-              {objective.keyResults.map((kr) => {
-                const counts = krCounts(kr);
-                const value = krProgress(kr);
-                return (
+            {objectives.map((objective) => {
+              const palette = OBJECTIVE_COLORS[objective.color];
+              const progress = objectiveProgress(objective);
+              return (
+                <div key={objective.id} className="mt-4">
                   <button
-                    key={kr.id}
                     type="button"
-                    onClick={() => onEditKeyResult(objective.id, kr.id)}
-                    className="block w-full border-t border-rule/60 px-4 py-3 text-left active:bg-paper/60"
+                    onClick={() => onEditObjective(objective.id)}
+                    className="block w-full border-t-[3px] px-4 pt-3 text-left active:bg-paper/60"
+                    style={{ borderColor: palette.base }}
                   >
-                    <div className="flex items-start gap-2">
-                      <span className="min-w-0 flex-1 text-[16px] leading-snug">
-                        {kr.title || "Untitled key result"}
+                    <div className="flex items-baseline justify-between gap-2">
+                      <span className="font-mono text-[12.5px] text-muted">
+                        {objective.quarter ? `Lead Q${objective.quarter}` : "Sustaining"}
                       </span>
-                      <span className="flex shrink-0 items-center gap-1.5 font-mono text-[12.5px] text-muted">
-                        {Math.round(value)}%
-                        <Pencil size={12} className="text-muted/50" />
+                      <span className="flex shrink-0 items-center gap-1.5 font-mono text-[12px] text-muted">
+                        {Math.round(progress)}%
+                        <Pencil size={13} className="text-muted/50" />
                       </span>
                     </div>
-                    <div className="mt-1.5 flex items-center gap-2">
-                      <Progress value={value} color={palette.base} />
+                    <h2 className="mt-1 text-[26px] font-semibold leading-tight tracking-[-0.02em]">
+                      {objective.title || "Untitled objective"}
+                    </h2>
+                    <div className="mt-2">
+                      <Progress value={progress} color={palette.base} />
                     </div>
-                    <p className="mt-1 font-mono text-[12.5px] text-muted">
-                      {counts.done}/{counts.total} initiatives · due {formatShort(kr.due)}
-                      {value === 100 && counts.total > 0 ? " · complete" : ""}
-                    </p>
                   </button>
-                );
-              })}
 
+                  <div className="mt-3">
+                    {objective.keyResults.map((kr) => {
+                      const counts = krCounts(kr);
+                      const value = krProgress(kr);
+                      return (
+                        <button
+                          key={kr.id}
+                          type="button"
+                          onClick={() => onEditKeyResult(objective.id, kr.id)}
+                          className="block w-full border-t border-rule/60 px-4 py-3 text-left active:bg-paper/60"
+                        >
+                          <div className="flex items-start gap-2">
+                            <span className="min-w-0 flex-1 text-[16px] leading-snug">
+                              {kr.title || "Untitled key result"}
+                            </span>
+                            <span className="flex shrink-0 items-center gap-1.5 font-mono text-[12.5px] text-muted">
+                              {Math.round(value)}%
+                              <Pencil size={12} className="text-muted/50" />
+                            </span>
+                          </div>
+                          <div className="mt-1.5 flex items-center gap-2">
+                            <Progress value={value} color={palette.base} />
+                          </div>
+                          <p className="mt-1 font-mono text-[12.5px] text-muted">
+                            {counts.done}/{counts.total} initiatives · due {formatShort(kr.due)}
+                            {value === 100 && counts.total > 0 ? " · complete" : ""}
+                          </p>
+                        </button>
+                      );
+                    })}
+
+                    <button
+                      type="button"
+                      onClick={() => onAddKeyResult(objective.id)}
+                      className="flex w-full items-center justify-center gap-1.5 border-t border-dashed border-rule py-3.5 text-[14px] text-muted active:bg-paper/60"
+                    >
+                      <Plus size={14} /> Add key result
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+
+            {editable ? (
               <button
                 type="button"
-                onClick={() => onAddKeyResult(objective.id)}
-                className="flex w-full items-center justify-center gap-1.5 border-t border-dashed border-rule py-3.5 text-[14px] text-muted active:bg-paper/60"
+                onClick={() => onAddObjective(company.id)}
+                className="mx-4 mt-3 flex w-[calc(100%-2rem)] items-center justify-center gap-1.5 border border-dashed border-rule py-3.5 text-[14px] text-muted active:bg-paper/60"
               >
-                <Plus size={14} /> Add key result
+                <Plus size={14} /> Add team objective
               </button>
-            </div>
+            ) : null}
           </section>
         );
       })}
 
-      {doc.objectives.length < 4 ? (
+      <button
+        type="button"
+        onClick={onAddCompany}
+        className="mx-4 mt-6 flex w-[calc(100%-2rem)] items-center justify-center gap-1.5 border border-dashed border-rule py-3.5 text-[14px] text-muted active:bg-paper/60"
+      >
+        <Plus size={14} /> Add company objective
+      </button>
+    </div>
+  );
+}
+
+function CompanyEditSheet({
+  companyId,
+  doc,
+  onClose,
+}: {
+  companyId: string;
+  doc: ReturnType<typeof usePlan.getState>["doc"];
+  onClose: () => void;
+}) {
+  const update = usePlan((state) => state.update);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const company = (doc.companyObjectives ?? []).find((item) => item.id === companyId);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  useEffect(() => {
+    if (!confirmDelete) return;
+    const timer = window.setTimeout(() => setConfirmDelete(false), 4000);
+    return () => window.clearTimeout(timer);
+  }, [confirmDelete]);
+
+  if (!company) return null;
+
+  const teamCount = doc.objectives.filter(
+    (objective) => objective.companyId === company.id,
+  ).length;
+
+  const field =
+    "w-full rounded-[2px] border border-rule bg-sheet px-3 py-2.5 text-[17px] leading-snug text-ink placeholder:text-muted/40 focus:border-ink/40 focus:outline-none";
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex flex-col justify-end bg-ink/25"
+      onClick={onClose}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Edit company objective"
+        className="max-h-[92%] overflow-y-auto rounded-t-[10px] border-t border-rule bg-sheet px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-2.5"
+        onClick={(event) => event.stopPropagation()}
+      >
+        <div className="mx-auto h-1 w-9 rounded-full bg-rule" />
+
+        <div className="mt-4 flex items-start justify-between gap-3">
+          <div>
+            <p className="text-[13px] font-medium text-muted">Edit company objective</p>
+            <p className="mt-1 font-mono text-[12.5px] text-muted/80">
+              {teamCount} team {teamCount === 1 ? "objective" : "objectives"}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close editor"
+            className="flex size-9 shrink-0 items-center justify-center rounded-[2px] border border-rule text-muted"
+          >
+            <X size={16} />
+          </button>
+        </div>
+
+        <label className="mt-5 block">
+          <span className="mb-1.5 block text-[12.5px] font-medium text-muted">Title</span>
+          <AutoTextarea
+            autoFocus
+            minRows={1}
+            value={company.title}
+            onChange={(event) =>
+              update((draft) => {
+                const item = (draft.companyObjectives ?? []).find(
+                  (entry) => entry.id === company.id,
+                );
+                if (item) item.title = event.target.value;
+              })
+            }
+            className={field}
+          />
+        </label>
+
+        <div className="mt-4">
+          <span className="mb-1.5 block text-[12.5px] font-medium text-muted">
+            Colour band
+          </span>
+          <div className="flex items-center gap-2.5">
+            {COMPANY_COLOR_ORDER.map((key) => (
+              <button
+                key={key}
+                type="button"
+                aria-label={COMPANY_COLORS[key].label}
+                aria-pressed={company.color === key}
+                onClick={() =>
+                  update((draft) => {
+                    const item = (draft.companyObjectives ?? []).find(
+                      (entry) => entry.id === company.id,
+                    );
+                    if (item) item.color = key;
+                  })
+                }
+                className="size-9 rounded-[3px] border-2"
+                style={{
+                  backgroundColor: COMPANY_COLORS[key].base,
+                  borderColor: company.color === key ? "#15181A" : "transparent",
+                }}
+              />
+            ))}
+          </div>
+        </div>
+
         <button
           type="button"
-          onClick={onAddObjective}
-          className="mx-4 mt-6 flex w-[calc(100%-2rem)] items-center justify-center gap-1.5 border border-dashed border-rule py-3.5 text-[14px] text-muted active:bg-paper/60"
+          onClick={onClose}
+          className="mt-6 h-12 w-full rounded-[2px] bg-ink text-[15px] font-medium text-sheet"
         >
-          <Plus size={14} /> Add objective
+          Done
         </button>
-      ) : null}
-        </>
-      )}
+        <p className="mt-2.5 text-center font-mono text-[11.5px] text-muted/70">
+          Changes save automatically.
+        </p>
+
+        <div className="mt-5 border-t border-rule pt-4">
+          <p className="text-[12px] leading-relaxed text-muted">
+            Deleting this company objective leaves its {teamCount} team{" "}
+            {teamCount === 1 ? "objective" : "objectives"} unassigned.
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              if (!confirmDelete) {
+                setConfirmDelete(true);
+                return;
+              }
+              update((draft) => {
+                draft.companyObjectives = (draft.companyObjectives ?? []).filter(
+                  (entry) => entry.id !== company.id,
+                );
+                for (const objective of draft.objectives) {
+                  if (objective.companyId === company.id) objective.companyId = undefined;
+                }
+              });
+              onClose();
+            }}
+            className={clsx(
+              "mt-2.5 h-11 w-full rounded-[2px] border text-[14px] transition-colors",
+              confirmDelete
+                ? "border-accent bg-accent-soft text-accent"
+                : "border-rule text-muted",
+            )}
+          >
+            {confirmDelete ? "Tap again to delete" : "Delete company objective"}
+          </button>
+        </div>
+      </div>
     </div>
   );
 }
@@ -798,7 +1012,7 @@ function EditSheet({
   doc,
   onClose,
 }: {
-  target: EditTarget;
+  target: ObjectiveEditTarget;
   doc: ReturnType<typeof usePlan.getState>["doc"];
   onClose: () => void;
 }) {
@@ -1116,8 +1330,7 @@ export function MobilePlanner({ onAdd }: { onAdd: (kind: AddKind) => void }) {
   const openAction = (entry: Entry) =>
     select({ type: "action", id: entry.action.id, objectiveId: entry.objective?.id });
 
-  const addObjective = () => {
-    if (doc.objectives.length >= 4) return;
+  const addObjective = (companyId: string) => {
     const id = crypto.randomUUID();
     const color = COLOR_ORDER[doc.objectives.length % COLOR_ORDER.length];
     update((draft) => {
@@ -1126,10 +1339,22 @@ export function MobilePlanner({ onAdd }: { onAdd: (kind: AddKind) => void }) {
         title: "",
         color,
         quarter: 0,
+        companyId,
         keyResults: [],
       });
     });
     setEdit({ type: "objective", objectiveId: id });
+  };
+
+  const addCompanyObjective = () => {
+    const id = crypto.randomUUID();
+    const color =
+      COMPANY_COLOR_ORDER[(doc.companyObjectives ?? []).length % COMPANY_COLOR_ORDER.length];
+    update((draft) => {
+      draft.companyObjectives ??= [];
+      draft.companyObjectives.push({ id, title: "", color });
+    });
+    setEdit({ type: "company", companyId: id });
   };
 
   const addKeyResult = (objectiveId: string) => {
@@ -1207,6 +1432,8 @@ export function MobilePlanner({ onAdd }: { onAdd: (kind: AddKind) => void }) {
         {tab === "okrs" ? (
           <OkrsView
             doc={doc}
+            onEditCompany={(companyId) => setEdit({ type: "company", companyId })}
+            onAddCompany={addCompanyObjective}
             onEditObjective={(objectiveId) => setEdit({ type: "objective", objectiveId })}
             onEditKeyResult={(objectiveId, krId) =>
               setEdit({ type: "keyResult", objectiveId, krId })
@@ -1306,16 +1533,25 @@ export function MobilePlanner({ onAdd }: { onAdd: (kind: AddKind) => void }) {
       ) : null}
 
       {edit ? (
-        <EditSheet
-          key={
-            edit.type === "keyResult"
-              ? `kr-${edit.krId}`
-              : `objective-${edit.objectiveId}`
-          }
-          target={edit}
-          doc={doc}
-          onClose={() => setEdit(null)}
-        />
+        edit.type === "company" ? (
+          <CompanyEditSheet
+            key={`company-${edit.companyId}`}
+            companyId={edit.companyId}
+            doc={doc}
+            onClose={() => setEdit(null)}
+          />
+        ) : (
+          <EditSheet
+            key={
+              edit.type === "keyResult"
+                ? `kr-${edit.krId}`
+                : `objective-${edit.objectiveId}`
+            }
+            target={edit}
+            doc={doc}
+            onClose={() => setEdit(null)}
+          />
+        )
       ) : null}
     </div>
   );

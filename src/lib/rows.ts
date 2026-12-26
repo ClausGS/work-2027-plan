@@ -1,5 +1,14 @@
 import { clamp, dayDiff } from "./date";
-import type { Action, FixedDate, KeyResult, Milestone, Objective, PlanDoc } from "./types";
+import { getCompanyGroups } from "./companies";
+import type {
+  Action,
+  CompanyObjective,
+  FixedDate,
+  KeyResult,
+  Milestone,
+  Objective,
+  PlanDoc,
+} from "./types";
 
 export type SectionKey = "milestones" | "objectives" | "bau" | "fixed";
 
@@ -13,6 +22,13 @@ export type Row =
       hint?: string;
       count?: number;
       collapsed: boolean;
+      height: number;
+    }
+  | {
+      kind: "company";
+      key: string;
+      company: CompanyObjective;
+      count: number;
       height: number;
     }
   | {
@@ -83,26 +99,28 @@ export function buildRows(doc: PlanDoc, collapsed: Set<string>): Row[] {
     height: 46,
   });
 
-  if (doc.objectives.length === 0) {
+  const companyGroups = getCompanyGroups(doc);
+
+  for (const { company, objectives } of companyGroups) {
     rows.push({
-      kind: "section",
-      key: "section:objectives",
-      section: "objectives",
-      label: "Objectives",
-      hint: "Three objectives, one lead per quarter",
-      count: 0,
-      collapsed: false,
-      height: 34,
-    });
-    rows.push({
-      kind: "empty",
-      key: "empty:objectives",
-      label: "No objectives yet. Add them in the OKRs view — the job description and OKRs land in January.",
+      kind: "company",
+      key: `company:${company.id}`,
+      company,
+      count: objectives.length,
       height: 38,
     });
-  }
 
-  for (const objective of doc.objectives) {
+    if (objectives.length === 0) {
+      rows.push({
+        kind: "empty",
+        key: `company:${company.id}:empty`,
+        label: "No team objectives.",
+        height: 30,
+      });
+      continue;
+    }
+
+    for (const objective of objectives) {
     const objectiveKey = `obj:${objective.id}`;
     const isCollapsed = collapsed.has(objectiveKey);
     rows.push({
@@ -156,6 +174,7 @@ export function buildRows(doc: PlanDoc, collapsed: Set<string>): Row[] {
           height: 34,
         });
       }
+    }
     }
   }
 
