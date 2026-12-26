@@ -36,7 +36,7 @@ import {
   Field,
   inputClass,
 } from "./ui";
-import { compileQuarter, QuarterlyEditor, QUARTER_KEYS, type QuarterKey } from "./QuarterUpdates";
+import { QuarterlyEditor, QUARTER_KEYS, type QuarterKey } from "./QuarterUpdates";
 
 type Filter = "all" | "open" | "done";
 
@@ -296,7 +296,8 @@ export function OkrView() {
           const companyVisible =
             !searching || companyText || companyObjectives.length > 0;
           if (!companyVisible) return null;
-          const companyOpen = searching ? true : !closedCompanies.includes(company.id);
+          const companyOpen =
+            searching || showComments ? true : !closedCompanies.includes(company.id);
           return (
             <section
               key={company.id}
@@ -352,15 +353,32 @@ export function OkrView() {
 
               {companyOpen ? (
                 <div>
+                  {showComments ? (
+                    <div className="grid grid-cols-2 border-t border-rule/40 bg-paper/70">
+                      <div className="px-4 py-1.5 font-mono text-[9px] uppercase tracking-[0.04em] text-muted">
+                        items
+                      </div>
+                      <div className="border-l border-rule/40 px-4 py-1.5 font-mono text-[9px] uppercase tracking-[0.04em] text-muted">
+                        Q{commentQuarter} update
+                      </div>
+                    </div>
+                  ) : null}
                   {companyObjectives.map(({ objective, krRows }) => {
-                    const teamOpen = searching
-                      ? true
-                      : openObjectives.includes(objective.id);
+                    const teamOpen =
+                      showComments || searching
+                        ? true
+                        : openObjectives.includes(objective.id);
                     const progress = objectiveProgress(objective);
                     const editable = canEditDepartment(role, objective.departmentId);
                     return (
                       <div key={objective.id}>
-                        <div className="flex items-center border-t border-rule/40">
+                        <div
+                          className={clsx(
+                            "border-t border-rule/40",
+                            showComments && "grid grid-cols-2",
+                          )}
+                        >
+                          <div className="flex items-center">
                           <button
                             type="button"
                             aria-expanded={teamOpen}
@@ -408,44 +426,28 @@ export function OkrView() {
                               ]}
                             />
                           ) : null}
-                        </div>
-
-                        {showComments ? (
-                          <div className="border-t border-rule/40 px-4 py-3 pl-10">
-                            {(() => {
-                              const rows = compileQuarter(objective, commentQuarter);
-                              if (rows.length === 0) {
-                                return (
-                                  <p className="text-[12px] text-muted">
-                                    No Q{commentQuarter} update from this department.
-                                  </p>
-                                );
-                              }
-                              return (
-                                <div className="max-h-[280px] space-y-2.5 overflow-y-auto border-l-2 border-rule pl-3">
-                                  {rows.map((row, index) => (
-                                    <div key={`${row.label}-${index}`}>
-                                      <p className="font-mono text-[9px] uppercase tracking-[0.04em] text-muted">
-                                        {row.label}
-                                      </p>
-                                      <p className="mt-0.5 whitespace-pre-wrap text-[12.5px] leading-relaxed">
-                                        {row.text}
-                                      </p>
-                                    </div>
-                                  ))}
-                                </div>
-                              );
-                            })()}
                           </div>
-                        ) : null}
+                          {showComments ? (
+                            <UpdateCell text={objective.updates?.[commentQuarter]} />
+                          ) : null}
+                        </div>
 
                         {teamOpen
                           ? krRows.map(({ kr, actions }) => {
-                              const krOpen = searching ? true : !closedKrs.includes(kr.id);
+                              const krOpen =
+                                showComments || searching
+                                  ? true
+                                  : !closedKrs.includes(kr.id);
                               const counts = krCounts(kr);
                               return (
                                 <div key={kr.id}>
-                                  <div className="flex items-center border-t border-rule/60">
+                                  <div
+                                    className={clsx(
+                                      "border-t border-rule/60",
+                                      showComments && "grid grid-cols-2",
+                                    )}
+                                  >
+                                    <div className="flex items-center">
                                     <button
                                       type="button"
                                       aria-expanded={krOpen}
@@ -498,6 +500,10 @@ export function OkrView() {
                                         ]}
                                       />
                                     ) : null}
+                                    </div>
+                                    {showComments ? (
+                                      <UpdateCell text={kr.updates?.[commentQuarter]} />
+                                    ) : null}
                                   </div>
 
                                   {krOpen ? (
@@ -505,13 +511,17 @@ export function OkrView() {
                                       {actions.map((action) => (
                                         <div
                                           key={action.id}
-                                          className="flex items-start gap-2.5 border-t border-rule/40 py-2.5 pl-10 pr-4"
+                                          className={clsx(
+                                            "border-t border-rule/40",
+                                            showComments && "grid grid-cols-2",
+                                          )}
                                           style={
                                             action.status === "done"
                                               ? { backgroundColor: "#E6EBE0" }
                                               : undefined
                                           }
                                         >
+                                          <div className="flex items-start gap-2.5 py-2.5 pl-10 pr-4">
                                           <button
                                             type="button"
                                             onClick={() => toggleAction(objective.id, action.id)}
@@ -573,6 +583,12 @@ export function OkrView() {
                                               ]}
                                             />
                                           ) : null}
+                                          </div>
+                                          {showComments ? (
+                                            <UpdateCell
+                                              text={action.updates?.[commentQuarter]}
+                                            />
+                                          ) : null}
                                         </div>
                                       ))}
                                       {actions.length === 0 ? (
@@ -587,7 +603,7 @@ export function OkrView() {
                             })
                           : null}
 
-                        {teamOpen && canAdd && !searching ? (
+                        {teamOpen && canAdd && !searching && !showComments ? (
                           <button
                             type="button"
                             onClick={() => addKeyResult(objective.id)}
@@ -600,7 +616,7 @@ export function OkrView() {
                     );
                   })}
 
-                  {canAdd && !searching ? (
+                  {canAdd && !searching && !showComments ? (
                     <button
                       type="button"
                       onClick={() => addObjective(company.id)}
@@ -695,6 +711,19 @@ export function OkrView() {
           onClose={() => setKrEditor(null)}
         />
       ) : null}
+    </div>
+  );
+}
+
+function UpdateCell({ text }: { text?: string }) {
+  const clean = text?.trim();
+  return (
+    <div className="border-l border-rule/40 px-4 py-2.5">
+      {clean ? (
+        <p className="whitespace-pre-wrap text-[12.5px] leading-relaxed">{clean}</p>
+      ) : (
+        <span className="font-mono text-[11px] text-muted/40">—</span>
+      )}
     </div>
   );
 }
