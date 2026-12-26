@@ -29,6 +29,7 @@ import { randomUUID } from "node:crypto";
 import { resolve } from "node:path";
 
 const BASE = process.env.PLAN_URL ?? "https://work-2027-plan.vercel.app";
+const YEAR = process.env.PLAN_YEAR ? `?year=${process.env.PLAN_YEAR}` : "";
 const passcode = process.env.PLAN_PASSCODE ?? readEnv("PLAN_PASSCODE");
 
 function readEnv(key) {
@@ -52,7 +53,7 @@ if (!passcode) {
 }
 
 async function loadPlan() {
-  const response = await fetch(`${BASE}/api/plan`, {
+  const response = await fetch(`${BASE}/api/plan${YEAR}`, {
     headers: { "x-plan-passcode": passcode },
     cache: "no-store",
   });
@@ -64,7 +65,7 @@ async function loadPlan() {
 
 async function savePlan(doc) {
   doc.updatedAt = new Date().toISOString();
-  const response = await fetch(`${BASE}/api/plan`, {
+  const response = await fetch(`${BASE}/api/plan?year=${doc.year}`, {
     method: "PUT",
     headers: {
       "x-plan-passcode": passcode,
