@@ -97,7 +97,8 @@ export function Header({ onAdd, onOpenSidebar }: { onAdd: (kind: AddKind) => voi
       </div>
 
       <nav className="ml-2 flex h-full items-stretch md:ml-5" aria-label="Views">
-        {VIEWS.map((item) => (
+        {(isAdmin ? [...VIEWS, { id: "departments" as View, label: "Departments" }] : VIEWS).map(
+          (item) => (
           <button
             key={item.id}
             type="button"
@@ -112,7 +113,8 @@ export function Header({ onAdd, onOpenSidebar }: { onAdd: (kind: AddKind) => voi
           >
             {item.label}
           </button>
-        ))}
+          ),
+        )}
       </nav>
 
       <div className="ml-auto flex items-center gap-2">
