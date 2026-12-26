@@ -634,12 +634,7 @@ export function OkrView() {
                                             }
                                             className="min-w-0 flex-1 text-left"
                                           >
-                                            <span
-                                              className={clsx(
-                                                "block text-[14px] leading-snug",
-                                                action.status === "implemented" && "done-strike",
-                                              )}
-                                            >
+                                            <span className="block text-[14px] leading-snug">
                                               <Highlight
                                                 text={action.title || "Untitled initiative"}
                                                 needle={needle}

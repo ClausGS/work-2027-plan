@@ -240,12 +240,7 @@ function DraggableBar({
           <span className="flex min-w-0 items-center gap-1">
             {width > 20 ? <StatusMark status={status} /> : null}
             {width >= 76 ? (
-              <span
-                className={clsx(
-                  "truncate text-[11px] font-medium leading-none",
-                  status === "implemented" && "done-strike",
-                )}
-              >
+              <span className="truncate text-[11px] font-medium leading-none">
                 {label}
               </span>
             ) : null}
@@ -257,10 +252,7 @@ function DraggableBar({
           ) : null}
           {width < 76 && px >= 5 ? (
             <span
-              className={clsx(
-                "pointer-events-none absolute top-1/2 -translate-y-1/2 whitespace-nowrap text-[10.5px] font-medium text-ink/75",
-                status === "implemented" && "done-strike text-muted",
-              )}
+              className="pointer-events-none absolute top-1/2 -translate-y-1/2 whitespace-nowrap text-[10.5px] font-medium text-ink/75"
               style={{ left: width + 7, whiteSpace: "nowrap", width: "max-content", maxWidth: 240 }}
             >
               {label}
@@ -977,12 +969,7 @@ export function Timeline() {
                       style={{ width: LABEL_WIDTH }}
                     >
                       <StatusMark status={row.action.status} />
-                      <span
-                        className={clsx(
-                          "truncate text-[11.5px]",
-                          row.action.status === "implemented" && "done-strike text-muted",
-                        )}
-                      >
+                      <span className="truncate text-[11.5px]">
                         {row.action.title || "Untitled initiative"}
                       </span>
                     </div>

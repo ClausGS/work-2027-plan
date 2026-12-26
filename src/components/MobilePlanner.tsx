@@ -174,7 +174,6 @@ function ActionRow({
           className={clsx(
             "block leading-[1.35]",
             grouped ? "text-[15px]" : "text-[17px]",
-            done && "done-strike",
           )}
         >
           {action.title || "Untitled initiative"}
