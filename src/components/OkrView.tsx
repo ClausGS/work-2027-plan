@@ -84,9 +84,7 @@ export function OkrView() {
     );
 
   const searching = needle.length > 0;
-  const searchPattern = searching
-    ? new RegExp(`\\b${escapeRegExp(needle)}`, "i")
-    : null;
+  const searchPattern = searching ? new RegExp(escapeRegExp(needle), "i") : null;
   const textOk = (text: string) => !searchPattern || searchPattern.test(text);
   const statusOk = (action: Action) =>
     filter === "all"
@@ -641,7 +639,7 @@ function escapeRegExp(value: string) {
 
 function Highlight({ text, needle }: { text: string; needle: string }) {
   if (!needle) return <>{text}</>;
-  const pattern = new RegExp(`\\b${escapeRegExp(needle)}`, "gi");
+  const pattern = new RegExp(escapeRegExp(needle), "gi");
   const parts: React.ReactNode[] = [];
   let at = 0;
   for (const match of text.matchAll(pattern)) {
