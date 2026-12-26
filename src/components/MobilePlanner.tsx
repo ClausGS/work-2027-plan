@@ -666,6 +666,24 @@ function TreeView({
                 ) : null}
               </div>
 
+              {companyExpanded && (company.keyResults ?? []).length > 0 ? (
+                <div className="px-4 py-2">
+                  <p className="font-mono text-[9px] uppercase tracking-[0.04em] text-muted">
+                    company key results
+                  </p>
+                  <ul className="mt-1 space-y-0.5">
+                    {(company.keyResults ?? []).map((kr, index) => (
+                      <li key={kr.id} className="flex gap-2 text-[12.5px] leading-snug">
+                        <span className="w-3 shrink-0 font-mono text-[10px] text-muted">
+                          {index + 1}
+                        </span>
+                        <span>{kr.title}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
+
               {companyExpanded
                 ? teams.map(({ objective, krs }) => {
                     const teamKey = `team:${objective.id}`;
@@ -1244,7 +1262,7 @@ function EditSheet({
                 }
                 className={`${field} h-12`}
               >
-                <option value="">Unassigned</option>
+                {role?.kind === "admin" ? <option value="">Unassigned</option> : null}
                 {(doc.companyObjectives ?? []).map((company) => (
                   <option key={company.id} value={company.id}>
                     {company.title}

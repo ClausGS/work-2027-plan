@@ -12,10 +12,16 @@ export type CompanyColor =
   | "teal"
   | "aubergine";
 
+export interface CompanyKeyResult {
+  id: string;
+  title: string;
+}
+
 export interface CompanyObjective {
   id: string;
   title: string;
   color: CompanyColor;
+  keyResults?: CompanyKeyResult[];
 }
 
 export interface Department {

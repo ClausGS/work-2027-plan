@@ -257,6 +257,24 @@ export function OkrView() {
                 ) : null}
               </div>
 
+              {companyOpen && (company.keyResults ?? []).length > 0 ? (
+                <div className="border-t border-rule/40 px-4 py-2">
+                  <p className="font-mono text-[9px] uppercase tracking-[0.04em] text-muted">
+                    company key results
+                  </p>
+                  <ul className="mt-1 space-y-0.5">
+                    {(company.keyResults ?? []).map((kr, index) => (
+                      <li key={kr.id} className="flex gap-2 text-[12.5px] leading-snug">
+                        <span className="w-3 shrink-0 font-mono text-[10px] text-muted">
+                          {index + 1}
+                        </span>
+                        <span>{kr.title}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
+
               {companyOpen ? (
                 <div>
                   {objectives.map((objective) => {
@@ -633,7 +651,7 @@ function CompanyDialog({
       open
       onClose={onClose}
       title={isNew ? "Add company objective" : "Edit company objective"}
-      description="The company-level outcome. Department objectives sit underneath it."
+      description="The company-level outcome. Department objectives and the company key results sit underneath it."
     >
       <form onSubmit={save} className="space-y-4">
         <Field label="Title">
@@ -718,7 +736,10 @@ function ObjectiveDialog({
   const role = usePlan((state) => state.role);
   const objective = doc.objectives.find((item) => item.id === objectiveId);
   const [title, setTitle] = useState(objective?.title ?? "");
-  const [companyId, setCompanyId] = useState(objective?.companyId ?? "");
+  const [companyId, setCompanyId] = useState(
+    objective?.companyId ??
+      (role?.kind === "admin" ? "" : (doc.companyObjectives?.[0]?.id ?? "")),
+  );
   const [departmentId, setDepartmentId] = useState(objective?.departmentId ?? "");
 
   if (!objective) return null;
@@ -760,7 +781,7 @@ function ObjectiveDialog({
               onChange={(event) => setCompanyId(event.target.value)}
               className={inputClass}
             >
-              <option value="">Unassigned</option>
+              {role?.kind === "admin" ? <option value="">Unassigned</option> : null}
               {(doc.companyObjectives ?? []).map((company) => (
                 <option key={company.id} value={company.id}>
                   {company.title}

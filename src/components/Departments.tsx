@@ -6,7 +6,12 @@ import clsx from "clsx";
 import { PASS_KEY, usePlan } from "@/lib/store";
 import { canEditDepartment, getDepartments } from "@/lib/departments";
 import { COMPANY_COLORS, COMPANY_COLOR_ORDER } from "@/lib/colors";
-import type { CompanyColor, CompanyObjective, Department } from "@/lib/types";
+import type {
+  CompanyColor,
+  CompanyKeyResult,
+  CompanyObjective,
+  Department,
+} from "@/lib/types";
 import { Button, inputClass } from "./ui";
 
 function slugCode(name: string) {
@@ -179,11 +184,15 @@ function CompanyForm({
   const [color, setColor] = useState<CompanyColor>(
     existing?.color ?? COMPANY_COLOR_ORDER[0],
   );
+  const [keyResults, setKeyResults] = useState<CompanyKeyResult[]>(
+    existing?.keyResults ?? [],
+  );
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   const save = () => {
     const clean = title.trim();
     if (!clean) return;
+    const keptKeyResults = keyResults.filter((kr) => kr.title.trim());
     update((draft) => {
       draft.companyObjectives ??= [];
       if (existing) {
@@ -191,9 +200,15 @@ function CompanyForm({
         if (item) {
           item.title = clean;
           item.color = color;
+          item.keyResults = keptKeyResults;
         }
       } else {
-        draft.companyObjectives.push({ id: crypto.randomUUID(), title: clean, color });
+        draft.companyObjectives.push({
+          id: crypto.randomUUID(),
+          title: clean,
+          color,
+          keyResults: keptKeyResults,
+        });
       }
     });
     onClose();
@@ -265,6 +280,57 @@ function CompanyForm({
             />
           ))}
         </div>
+      </div>
+
+      <div className="mt-3">
+        <span className="mb-1.5 block font-mono text-[10px] uppercase tracking-[0.04em] text-muted">
+          Key results
+        </span>
+        <div className="space-y-1.5">
+          {keyResults.map((kr, index) => (
+            <div key={kr.id} className="flex items-center gap-1.5">
+              <span className="w-4 shrink-0 font-mono text-[10px] text-muted">
+                {index + 1}
+              </span>
+              <input
+                value={kr.title}
+                onChange={(event) =>
+                  setKeyResults((items) =>
+                    items.map((item) =>
+                      item.id === kr.id
+                        ? { ...item, title: event.target.value }
+                        : item,
+                    ),
+                  )
+                }
+                placeholder="The measure and the number, e.g. Y/Y Index >103"
+                className={`${inputClass} h-9 text-[12.5px]`}
+              />
+              <button
+                type="button"
+                aria-label="Remove key result"
+                onClick={() =>
+                  setKeyResults((items) => items.filter((item) => item.id !== kr.id))
+                }
+                className="shrink-0 p-1 text-muted hover:text-accent"
+              >
+                <X size={14} />
+              </button>
+            </div>
+          ))}
+        </div>
+        <button
+          type="button"
+          onClick={() =>
+            setKeyResults((items) => [
+              ...items,
+              { id: crypto.randomUUID(), title: "" },
+            ])
+          }
+          className="mt-1.5 flex items-center gap-1 text-[11.5px] text-muted hover:text-ink"
+        >
+          <Plus size={12} /> Add key result
+        </button>
       </div>
 
       <div className="mt-4 flex flex-wrap gap-2">
