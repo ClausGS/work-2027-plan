@@ -158,24 +158,8 @@ export function OkrView() {
   return (
     <div className="h-full overflow-y-auto bg-paper">
       <div className="mx-auto max-w-[1120px] px-5 py-7 md:px-8 md:py-9">
-        <div className="flex flex-wrap items-end justify-between gap-4 border-b border-ink/20 pb-4">
-          <div>
-            <h1 className="text-[24px] font-semibold leading-none tracking-[-0.03em]">OKRs</h1>
-            <p className="mt-2 max-w-[68ch] text-[12.5px] leading-relaxed text-muted">
-              Company objectives hold department objectives. Department objectives hold key
-              results. Key results hold the key initiatives that move them.
-            </p>
-          </div>
-          <div className="flex items-center gap-3">
-            <span className="font-mono text-[10.5px] text-muted">
-              {doc.objectives.length} department objectives
-            </span>
-            {isAdmin ? (
-              <Button variant="primary" size="sm" onClick={() => setCompanyEditor("new")}>
-                <Plus size={14} /> Add company objective
-              </Button>
-            ) : null}
-          </div>
+        <div className="border-b border-ink/20 pb-4">
+          <h1 className="text-[24px] font-semibold leading-none tracking-[-0.03em]">OKRs</h1>
         </div>
 
         <div className="sticky top-0 z-30 -mx-5 mt-4 border-b border-rule bg-paper/95 px-5 py-2.5 backdrop-blur md:-mx-8 md:px-8">
