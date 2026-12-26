@@ -408,6 +408,8 @@ function PlanView({
   openAction: (entry: Entry) => void;
   toggleAction: (entry: Entry) => void;
 }) {
+  const activeDepartment = usePlan((state) => state.activeDepartment);
+  const hideEmpty = Boolean(activeDepartment);
   const today = todayIso();
   const [mode, setMode] = useState<PlanMode>("objective");
   const [filter, setFilter] = useState<Filter>("all");
@@ -438,7 +440,7 @@ function PlanView({
     companyId === "unassigned"
       ? !(doc.companyObjectives ?? []).some((company) => company.id === objective.companyId)
       : objective.companyId === companyId;
-  const companyPlanGroups = getCompanyGroups(doc)
+  const companyPlanGroups = getCompanyGroups(doc, { hideEmpty })
     .map((group) => ({
       company: group.company,
       objectives: objectiveGroups.filter(({ objective }) =>
@@ -774,6 +776,7 @@ function TreeView({
   onAddAction: (objectiveId: string, krId: string) => void;
 }) {
   const role = usePlan((state) => state.role);
+  const activeDepartment = usePlan((state) => state.activeDepartment);
   const isAdmin = role?.kind === "admin";
   const today = todayIso();
   const [filter, setFilter] = useState<Filter>("all");
@@ -865,7 +868,7 @@ function TreeView({
     ];
   };
 
-  const groups = getCompanyGroups(doc)
+  const groups = getCompanyGroups(doc, { hideEmpty: Boolean(activeDepartment) })
     .map((group) => ({
       company: group.company,
       teams: group.objectives
@@ -1322,7 +1325,7 @@ function OkrsView({
   const activeDepartment = usePlan((state) => state.activeDepartment);
   const isAdmin = role?.kind === "admin";
   const canAdd = isAdmin || canEditDepartment(role, activeDepartment ?? undefined);
-  const groups = getCompanyGroups(doc);
+  const groups = getCompanyGroups(doc, { hideEmpty: Boolean(activeDepartment) });
 
   return (
     <div className="pb-8">

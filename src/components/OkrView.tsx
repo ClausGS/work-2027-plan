@@ -51,7 +51,7 @@ export function OkrView() {
     () => filterDocByDepartment(storedDoc, activeDepartment),
     [storedDoc, activeDepartment],
   );
-  const groups = getCompanyGroups(doc);
+  const groups = getCompanyGroups(doc, { hideEmpty: Boolean(activeDepartment) });
   const isAdmin = role?.kind === "admin";
   const canAdd = isAdmin || canEditDepartment(role, activeDepartment ?? undefined);
 

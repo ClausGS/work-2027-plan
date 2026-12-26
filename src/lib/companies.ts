@@ -26,7 +26,10 @@ export function objectivePalette(
   return COMPANY_COLORS[company?.color ?? "graphite"];
 }
 
-export function getCompanyGroups(doc: PlanDoc): CompanyGroup[] {
+export function getCompanyGroups(
+  doc: PlanDoc,
+  options?: { hideEmpty?: boolean },
+): CompanyGroup[] {
   const companies = doc.companyObjectives ?? [];
   const groups: CompanyGroup[] = companies.map((company) => ({
     company,
@@ -41,5 +44,6 @@ export function getCompanyGroups(doc: PlanDoc): CompanyGroup[] {
     groups.push({ company: UNASSIGNED_COMPANY, objectives: unassigned });
   }
 
-  return groups;
+  if (!options?.hideEmpty) return groups;
+  return groups.filter((group) => group.objectives.length > 0);
 }

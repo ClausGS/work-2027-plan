@@ -123,7 +123,10 @@ export function Sidebar({
   const [query, setQuery] = useState("");
   const normalized = query.trim().toLowerCase();
   const collapsedSet = useMemo(() => new Set(collapsed), [collapsed]);
-  const companyGroups = useMemo(() => getCompanyGroups(doc), [doc]);
+  const companyGroups = useMemo(
+    () => getCompanyGroups(doc, { hideEmpty: Boolean(activeDepartment) }),
+    [doc, activeDepartment],
+  );
   const treeKeys = useMemo(
     () =>
       doc.objectives.flatMap((objective) => [
