@@ -543,10 +543,10 @@ function TreeView({
   return (
     <div className="pb-8">
       <div className="px-4 pt-5">
-        <h1 className="text-[36px] font-semibold leading-none tracking-[-0.035em]">Tree</h1>
+        <h1 className="text-[36px] font-semibold leading-none tracking-[-0.035em]">OKRs</h1>
         <p className="mt-2 font-mono text-[13px] text-muted">
           {companies.length} company · {doc.objectives.length} department ·{" "}
-          {treeEntries.length} key initiatives
+          {treeEntries.length} initiatives
         </p>
       </div>
 
