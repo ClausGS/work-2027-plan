@@ -43,20 +43,20 @@ const FIXED_KIND: Record<FixedDate["kind"], { label: string; color: string; soft
 };
 
 function statusStyles(status: Action["status"], base: string, soft: string) {
-  if (status === "done") {
+  if (status === "implemented") {
     return { background: "#EEEFEA", border: "#C9CDC3", color: "#6B726B" };
   }
-  if (status === "blocked") {
-    return { background: "#F7E9E4", border: "#C34A2C", color: "#8E341E" };
+  if (status === "review") {
+    return { background: "#F0E4EA", border: "#7A4E63", color: "#4C2F3D" };
   }
-  if (status === "active") {
+  if (status === "in-progress") {
     return { background: base, border: base, color: "#FCFCF9" };
   }
   return { background: soft, border: base, color: base };
 }
 
 function StatusMark({ status, size = 10 }: { status: Action["status"]; size?: number }) {
-  if (status === "done") {
+  if (status === "implemented") {
     return (
       <span
         className="inline-flex shrink-0 items-center justify-center rounded-[1px] border border-current"
@@ -66,12 +66,15 @@ function StatusMark({ status, size = 10 }: { status: Action["status"]; size?: nu
       </span>
     );
   }
-  if (status === "blocked") {
+  if (status === "review") {
     return <TriangleAlert size={size} className="shrink-0" />;
   }
   return (
     <span
-      className={clsx("inline-block shrink-0 rounded-full border", status === "active" && "bg-current")}
+      className={clsx(
+        "inline-block shrink-0 rounded-full border",
+        status === "in-progress" && "bg-current",
+      )}
       style={{ width: size - 2, height: size - 2 }}
     />
   );
@@ -240,7 +243,7 @@ function DraggableBar({
               <span
                 className={clsx(
                   "truncate text-[11px] font-medium leading-none",
-                  status === "done" && "done-strike",
+                  status === "implemented" && "done-strike",
                 )}
               >
                 {label}
@@ -256,7 +259,7 @@ function DraggableBar({
             <span
               className={clsx(
                 "pointer-events-none absolute top-1/2 -translate-y-1/2 whitespace-nowrap text-[10.5px] font-medium text-ink/75",
-                status === "done" && "done-strike text-muted",
+                status === "implemented" && "done-strike text-muted",
               )}
               style={{ left: width + 7, whiteSpace: "nowrap", width: "max-content", maxWidth: 240 }}
             >
@@ -977,7 +980,7 @@ export function Timeline() {
                       <span
                         className={clsx(
                           "truncate text-[11.5px]",
-                          row.action.status === "done" && "done-strike text-muted",
+                          row.action.status === "implemented" && "done-strike text-muted",
                         )}
                       >
                         {row.action.title || "Untitled initiative"}
@@ -1049,7 +1052,7 @@ export function Timeline() {
                         yearStart={yearStart}
                         selected={selection?.type === "fixed" && selection.id === row.fixed.id}
                         tone={{ background: kind.soft, border: kind.color, color: kind.color }}
-                        status="planned"
+                        status="not-started"
                         label={row.fixed.title}
                         meta={kind.label}
                         canResize={false}

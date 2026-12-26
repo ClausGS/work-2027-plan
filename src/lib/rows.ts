@@ -58,7 +58,7 @@ export type Row =
 
 export function krCounts(kr: KeyResult): { done: number; total: number } {
   return {
-    done: kr.actions.filter((action) => action.status === "done").length,
+    done: kr.actions.filter((action) => action.status === "implemented").length,
     total: kr.actions.length,
   };
 }
@@ -72,7 +72,7 @@ export function krProgress(kr: KeyResult): number {
 export function objectiveProgress(objective: Objective): number {
   const actions = objective.keyResults.flatMap((kr) => kr.actions);
   if (actions.length === 0) return 0;
-  const done = actions.filter((action) => action.status === "done").length;
+  const done = actions.filter((action) => action.status === "implemented").length;
   return clamp((done / actions.length) * 100, 0, 100);
 }
 

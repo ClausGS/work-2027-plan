@@ -40,10 +40,17 @@ export const COMPANY_COLOR_ORDER: CompanyColor[] = [
 ];
 
 export const STATUS: Record<Status, { label: string; color: string; soft: string }> = {
-  planned: { label: "Planned", color: "#7C837C", soft: "#ECEDE9" },
-  active: { label: "In progress", color: "#3E5C76", soft: "#E3EAF0" },
-  done: { label: "Done", color: "#5B7355", soft: "#E6EBE0" },
-  blocked: { label: "Blocked", color: "#B0422A", soft: "#F5E4DF" },
+  "not-started": { label: "Not started", color: "#8A8F88", soft: "#ECEDE9" },
+  planning: { label: "Planning", color: "#A07329", soft: "#F1E7D2" },
+  "in-progress": { label: "In progress", color: "#3E5C76", soft: "#E3EAF0" },
+  review: { label: "Review", color: "#7A4E63", soft: "#EDE2E8" },
+  implemented: { label: "Implemented", color: "#5B7355", soft: "#E6EBE0" },
 };
 
-export const STATUS_ORDER: Status[] = ["planned", "active", "done", "blocked"];
+export const STATUS_ORDER: Status[] = [
+  "not-started",
+  "planning",
+  "in-progress",
+  "review",
+  "implemented",
+];

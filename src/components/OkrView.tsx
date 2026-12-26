@@ -12,7 +12,12 @@ import {
 } from "lucide-react";
 import clsx from "clsx";
 import { usePlan } from "@/lib/store";
-import { COMPANY_COLORS, COMPANY_COLOR_ORDER } from "@/lib/colors";
+import {
+  COMPANY_COLORS,
+  COMPANY_COLOR_ORDER,
+  STATUS,
+  STATUS_ORDER,
+} from "@/lib/colors";
 import { getCompanyGroups } from "@/lib/companies";
 import {
   canEditDepartment,
@@ -28,6 +33,7 @@ import type {
   CompanyObjective,
   Department,
   KeyResult,
+  Status,
 } from "@/lib/types";
 import {
   Button,
@@ -94,8 +100,8 @@ export function OkrView() {
     filter === "all"
       ? true
       : filter === "open"
-        ? action.status !== "done"
-        : action.status === "done";
+        ? action.status !== "implemented"
+        : action.status === "implemented";
 
   const hasVisible = groups.some(
     ({ company, objectives }) =>
@@ -153,7 +159,7 @@ export function OkrView() {
         title: "New key initiative",
         start,
         end: addDays(start, 4),
-        status: "planned",
+        status: "not-started",
       });
     });
     select({ type: "action", id, objectiveId });
@@ -214,7 +220,19 @@ export function OkrView() {
       const objective = draft.objectives.find((item) => item.id === objectiveId);
       for (const kr of objective?.keyResults ?? []) {
         const action = kr.actions.find((item) => item.id === actionId);
-        if (action) action.status = action.status === "done" ? "planned" : "done";
+        if (action) {
+          action.status = action.status === "implemented" ? "not-started" : "implemented";
+        }
+      }
+    });
+  };
+
+  const setStatus = (objectiveId: string, actionId: string, status: Status) => {
+    update((draft) => {
+      const objective = draft.objectives.find((item) => item.id === objectiveId);
+      for (const kr of objective?.keyResults ?? []) {
+        const action = kr.actions.find((item) => item.id === actionId);
+        if (action) action.status = status;
       }
     });
   };
@@ -392,9 +410,12 @@ export function OkrView() {
               {companyOpen ? (
                 <div>
                   {showComments ? (
-                    <div className="grid grid-cols-2 border-t border-rule/40 bg-paper/70">
+                    <div className="grid grid-cols-[minmax(0,1fr)_150px_minmax(0,1fr)] border-t border-rule/40 bg-paper/70">
                       <div className="px-4 py-1.5 font-mono text-[9px] uppercase tracking-[0.04em] text-muted">
                         items
+                      </div>
+                      <div className="border-l border-rule/40 px-3 py-1.5 font-mono text-[9px] uppercase tracking-[0.04em] text-muted">
+                        status
                       </div>
                       <div className="border-l border-rule/40 px-4 py-1.5 font-mono text-[9px] uppercase tracking-[0.04em] text-muted">
                         Q{commentQuarter} update
@@ -413,7 +434,8 @@ export function OkrView() {
                         <div
                           className={clsx(
                             "border-t border-rule/40",
-                            showComments && "grid grid-cols-2",
+                            showComments &&
+                              "grid grid-cols-[minmax(0,1fr)_150px_minmax(0,1fr)]",
                           )}
                         >
                           <div className="flex items-center">
@@ -466,6 +488,9 @@ export function OkrView() {
                           ) : null}
                           </div>
                           {showComments ? (
+                            <div className="border-l border-rule/40" />
+                          ) : null}
+                          {showComments ? (
                             <UpdateCell
                               text={objective.updates?.[commentQuarter]}
                               readOnly={!editable}
@@ -489,7 +514,8 @@ export function OkrView() {
                                   <div
                                     className={clsx(
                                       "border-t border-rule/60",
-                                      showComments && "grid grid-cols-2",
+                                      showComments &&
+                                        "grid grid-cols-[minmax(0,1fr)_150px_minmax(0,1fr)]",
                                     )}
                                   >
                                     <div className="flex items-center">
@@ -547,6 +573,9 @@ export function OkrView() {
                                     ) : null}
                                     </div>
                                     {showComments ? (
+                                      <div className="border-l border-rule/40" />
+                                    ) : null}
+                                    {showComments ? (
                                       <UpdateCell
                                         text={kr.updates?.[commentQuarter]}
                                         readOnly={!editable}
@@ -569,10 +598,11 @@ export function OkrView() {
                                           key={action.id}
                                           className={clsx(
                                             "border-t border-rule/40",
-                                            showComments && "grid grid-cols-2",
+                                            showComments &&
+                                              "grid grid-cols-[minmax(0,1fr)_150px_minmax(0,1fr)]",
                                           )}
                                           style={
-                                            action.status === "done"
+                                            action.status === "implemented"
                                               ? { backgroundColor: "#E6EBE0" }
                                               : undefined
                                           }
@@ -584,12 +614,12 @@ export function OkrView() {
                                             aria-label={`Mark ${action.title} done`}
                                             className={clsx(
                                               "mt-[1px] flex size-[18px] shrink-0 items-center justify-center rounded-[2px] border",
-                                              action.status === "done"
+                                              action.status === "implemented"
                                                 ? "border-transparent bg-[#5B7355] text-sheet"
                                                 : "border-ink/25 bg-sheet",
                                             )}
                                           >
-                                            {action.status === "done" ? (
+                                            {action.status === "implemented" ? (
                                               <Check size={12} strokeWidth={3} />
                                             ) : null}
                                           </button>
@@ -607,7 +637,7 @@ export function OkrView() {
                                             <span
                                               className={clsx(
                                                 "block text-[14px] leading-snug",
-                                                action.status === "done" && "done-strike",
+                                                action.status === "implemented" && "done-strike",
                                               )}
                                             >
                                               <Highlight
@@ -619,6 +649,15 @@ export function OkrView() {
                                               Due {formatDayMonth(action.end)}
                                             </span>
                                           </button>
+                                          {!showComments ? (
+                                            <StatusSelect
+                                              status={action.status}
+                                              disabled={!editable}
+                                              onChange={(status) =>
+                                                setStatus(objective.id, action.id, status)
+                                              }
+                                            />
+                                          ) : null}
                                           {editable ? (
                                             <Kebab
                                               id={`action:${action.id}`}
@@ -640,6 +679,17 @@ export function OkrView() {
                                             />
                                           ) : null}
                                           </div>
+                                          {showComments ? (
+                                            <div className="border-l border-rule/40 px-3 py-2.5">
+                                              <StatusSelect
+                                                status={action.status}
+                                                disabled={!editable}
+                                                onChange={(status) =>
+                                                  setStatus(objective.id, action.id, status)
+                                                }
+                                              />
+                                            </div>
+                                          ) : null}
                                           {showComments ? (
                                             <UpdateCell
                                               text={action.updates?.[commentQuarter]}
@@ -784,6 +834,38 @@ export function OkrView() {
         />
       ) : null}
     </div>
+  );
+}
+
+function StatusSelect({
+  status,
+  disabled,
+  onChange,
+}: {
+  status: Status;
+  disabled: boolean;
+  onChange: (status: Status) => void;
+}) {
+  const config = STATUS[status];
+  return (
+    <select
+      value={status}
+      disabled={disabled}
+      onChange={(event) => onChange(event.target.value as Status)}
+      aria-label="Status"
+      className="h-6 max-w-[130px] shrink-0 rounded-[2px] border px-1 font-mono text-[10px] uppercase tracking-[0.02em] focus:outline-none disabled:opacity-60"
+      style={{
+        borderColor: config.color,
+        backgroundColor: config.soft,
+        color: config.color,
+      }}
+    >
+      {STATUS_ORDER.map((key) => (
+        <option key={key} value={key}>
+          {STATUS[key].label}
+        </option>
+      ))}
+    </select>
   );
 }
 

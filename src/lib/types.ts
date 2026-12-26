@@ -1,4 +1,9 @@
-export type Status = "planned" | "active" | "done" | "blocked";
+export type Status =
+  | "not-started"
+  | "planning"
+  | "in-progress"
+  | "review"
+  | "implemented";
 
 export type ColorKey = "slate" | "moss" | "ochre" | "plum" | "steel";
 

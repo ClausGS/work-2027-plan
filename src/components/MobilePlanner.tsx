@@ -143,14 +143,18 @@ function ActionRow({
   showContext?: boolean;
 }) {
   const { action, objective, kr } = entry;
-  const done = action.status === "done";
-  const blocked = action.status === "blocked";
+  const done = action.status === "implemented";
+  const blocked = action.status === "review";
   const overdue = !done && dayDiff(today, action.end) > 0;
 
   return (
     <div
       className="flex items-start gap-2.5 border-b border-rule/50 px-4 py-3 last:border-b-0"
-      style={done ? { backgroundColor: STATUS.done.soft, color: OBJECTIVE_COLORS.moss.deep } : undefined}
+      style={
+        done
+          ? { backgroundColor: STATUS.implemented.soft, color: OBJECTIVE_COLORS.moss.deep }
+          : undefined
+      }
     >
       <button
         type="button"
@@ -160,7 +164,7 @@ function ActionRow({
           "mt-[1px] flex size-[20px] shrink-0 items-center justify-center rounded-[2px] border transition-colors",
           done ? "border-transparent text-sheet" : "border-ink/25 bg-sheet active:border-ink/60",
         )}
-        style={{ backgroundColor: done ? STATUS.done.color : undefined }}
+        style={{ backgroundColor: done ? STATUS.implemented.color : undefined }}
       >
         {done ? <Check size={13} strokeWidth={3} /> : null}
       </button>
@@ -308,7 +312,7 @@ function NowView({
   const sorted = [...entries].sort(
     (a, b) => a.action.start.localeCompare(b.action.start) || a.action.title.localeCompare(b.action.title),
   );
-  const open = sorted.filter((entry) => entry.action.status !== "done");
+  const open = sorted.filter((entry) => entry.action.status !== "implemented");
   const next = open.slice(0, 3);
   const nextIds = new Set(next.map((entry) => entry.action.id));
   const soon = open
@@ -319,7 +323,7 @@ function NowView({
         entry.action.end >= today,
     )
     .slice(0, 4);
-  const done = entries.filter((entry) => entry.action.status === "done").length;
+  const done = entries.filter((entry) => entry.action.status === "implemented").length;
   const milestones = [...doc.milestones]
     .filter((milestone) => !milestone.done)
     .sort((a, b) => a.date.localeCompare(b.date))
@@ -463,8 +467,8 @@ function TreeView({
   const treeEntries = entries.filter((entry) => entry.objective);
 
   const matchesFilter = (entry: Entry) => {
-    if (filter === "open" && entry.action.status === "done") return false;
-    if (filter === "done" && entry.action.status !== "done") return false;
+    if (filter === "open" && entry.action.status === "implemented") return false;
+    if (filter === "done" && entry.action.status !== "implemented") return false;
     return true;
   };
 
@@ -1621,7 +1625,7 @@ export function MobilePlanner({ onAdd }: { onAdd: (kind: AddKind) => void }) {
     const id = entry.action.id;
     update((draft) => {
       const apply = (action: Action) => {
-        action.status = action.status === "done" ? "planned" : "done";
+        action.status = action.status === "implemented" ? "not-started" : "implemented";
       };
       for (const objective of draft.objectives) {
         for (const kr of objective.keyResults) {
@@ -1673,7 +1677,7 @@ export function MobilePlanner({ onAdd }: { onAdd: (kind: AddKind) => void }) {
         title: "New key initiative",
         start,
         end: addDays(start, 4),
-        status: "planned",
+        status: "not-started",
       });
     });
     select({ type: "action", id, objectiveId });

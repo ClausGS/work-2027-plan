@@ -61,7 +61,7 @@ export function AddDialog({ kind, onClose }: { kind: AddKind | null; onClose: ()
           title: clean,
           start,
           end: end < start ? start : end,
-          status: "planned" as const,
+          status: "not-started" as const,
         };
         for (const objective of draft.objectives) {
           const kr = objective.keyResults.find((item) => item.id === destination);
