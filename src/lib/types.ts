@@ -35,6 +35,8 @@ export interface Department {
   companyIds?: string[];
 }
 
+export type QuarterUpdates = Partial<Record<"1" | "2" | "3" | "4", string>>;
+
 export type FixedKind = "event" | "factory" | "holiday" | "review";
 
 export interface ChecklistItem {
@@ -51,6 +53,7 @@ export interface Action {
   status: Status;
   notes?: string;
   checklist?: ChecklistItem[];
+  updates?: QuarterUpdates;
 }
 
 export interface KeyResult {
@@ -58,6 +61,7 @@ export interface KeyResult {
   title: string;
   due: string;
   actions: Action[];
+  updates?: QuarterUpdates;
 }
 
 export interface Objective {
@@ -68,6 +72,7 @@ export interface Objective {
   companyId?: string;
   departmentId?: string;
   keyResults: KeyResult[];
+  updates?: QuarterUpdates;
 }
 
 export interface Milestone {

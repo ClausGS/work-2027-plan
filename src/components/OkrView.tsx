@@ -36,6 +36,7 @@ import {
   Field,
   inputClass,
 } from "./ui";
+import { compileQuarter, QuarterlyEditor, QUARTER_KEYS, type QuarterKey } from "./QuarterUpdates";
 
 type Filter = "all" | "open" | "done";
 
@@ -51,6 +52,8 @@ export function OkrView() {
   const [closedKrs, setClosedKrs] = useState<string[]>([]);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
+  const [showComments, setShowComments] = useState(false);
+  const [commentQuarter, setCommentQuarter] = useState<QuarterKey>("1");
   const [menu, setMenu] = useState<string | null>(null);
   const [companyEditor, setCompanyEditor] = useState<CompanyObjective | "new" | null>(null);
   const [objectiveEditor, setObjectiveEditor] = useState<string | null>(null);
@@ -230,6 +233,40 @@ export function OkrView() {
                 </button>
               ))}
             </div>
+
+            <button
+              type="button"
+              onClick={() => setShowComments((value) => !value)}
+              aria-pressed={showComments}
+              className={clsx(
+                "h-9 shrink-0 rounded-[2px] border px-3 text-[12px]",
+                showComments
+                  ? "border-ink bg-ink text-sheet"
+                  : "border-rule bg-sheet text-muted hover:text-ink",
+              )}
+            >
+              Updates
+            </button>
+
+            {showComments ? (
+              <div className="flex h-9 shrink-0 rounded-[2px] border border-rule bg-sheet p-[2px]">
+                {QUARTER_KEYS.map((key) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setCommentQuarter(key)}
+                    className={clsx(
+                      "h-full rounded-[1px] px-2.5 font-mono text-[11px]",
+                      commentQuarter === key
+                        ? "bg-ink text-sheet"
+                        : "text-muted hover:text-ink",
+                    )}
+                  >
+                    Q{key}
+                  </button>
+                ))}
+              </div>
+            ) : null}
           </div>
         </div>
 
@@ -372,6 +409,35 @@ export function OkrView() {
                             />
                           ) : null}
                         </div>
+
+                        {showComments ? (
+                          <div className="border-t border-rule/40 px-4 py-3 pl-10">
+                            {(() => {
+                              const rows = compileQuarter(objective, commentQuarter);
+                              if (rows.length === 0) {
+                                return (
+                                  <p className="text-[12px] text-muted">
+                                    No Q{commentQuarter} update from this department.
+                                  </p>
+                                );
+                              }
+                              return (
+                                <div className="max-h-[280px] space-y-2.5 overflow-y-auto border-l-2 border-rule pl-3">
+                                  {rows.map((row, index) => (
+                                    <div key={`${row.label}-${index}`}>
+                                      <p className="font-mono text-[9px] uppercase tracking-[0.04em] text-muted">
+                                        {row.label}
+                                      </p>
+                                      <p className="mt-0.5 whitespace-pre-wrap text-[12.5px] leading-relaxed">
+                                        {row.text}
+                                      </p>
+                                    </div>
+                                  ))}
+                                </div>
+                              );
+                            })()}
+                          </div>
+                        ) : null}
 
                         {teamOpen
                           ? krRows.map(({ kr, actions }) => {
@@ -898,6 +964,16 @@ function ObjectiveDialog({
           />
         </Field>
 
+        <QuarterlyEditor
+          value={objective.updates}
+          onChange={(next) =>
+            update((draft) => {
+              const item = draft.objectives.find((entry) => entry.id === objectiveId);
+              if (item) item.updates = next;
+            })
+          }
+        />
+
         {role?.kind === "admin" && !inDepartment ? (
           <Field label="Owner department">
             <select
@@ -1002,6 +1078,19 @@ function KeyResultDialog({
             className={inputClass}
           />
         </Field>
+
+        <QuarterlyEditor
+          value={kr.updates}
+          onChange={(next) =>
+            update((draft) => {
+              const item = draft.objectives
+                .find((entry) => entry.id === objectiveId)
+                ?.keyResults.find((entry) => entry.id === krId);
+              if (item) item.updates = next;
+            })
+          }
+        />
+
         <div className="flex justify-end gap-2 border-t border-rule pt-3.5">
           <Button type="button" onClick={onClose}>
             Cancel

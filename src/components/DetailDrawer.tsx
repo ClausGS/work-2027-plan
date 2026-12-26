@@ -7,6 +7,7 @@ import { usePlan } from "@/lib/store";
 import { STATUS, STATUS_ORDER } from "@/lib/colors";
 import { objectivePalette } from "@/lib/companies";
 import { canEditDepartment, departmentOf } from "@/lib/departments";
+import { QuarterlyEditor } from "./QuarterUpdates";
 import type { Action, FixedKind, KeyResult, Objective, PlanDoc } from "@/lib/types";
 import { Button, DangerButton, Field, inputClass } from "./ui";
 
@@ -257,6 +258,21 @@ export function DetailDrawer() {
                   className={`${inputClass} resize-y`}
                 />
               </Field>
+
+              <QuarterlyEditor
+                label="Quarterly update"
+                value={action.updates}
+                onChange={(next) =>
+                  update((draft) => {
+                    for (const obj of draft.objectives) {
+                      for (const kr of obj.keyResults) {
+                        const item = kr.actions.find((a) => a.id === action.id);
+                        if (item) item.updates = next;
+                      }
+                    }
+                  })
+                }
+              />
 
               <div>
                 <span className="mb-1.5 block text-[11px] font-medium tracking-[0.02em] text-muted">

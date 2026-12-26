@@ -27,6 +27,12 @@ import {
 import { getCompanyGroups, objectivePalette } from "@/lib/companies";
 import { DepartmentSwitcher, DepartmentsPage } from "./Departments";
 import {
+  compileQuarter,
+  QuarterlyEditor,
+  QUARTER_KEYS,
+  type QuarterKey,
+} from "./QuarterUpdates";
+import {
   canEditDepartment,
   departmentOf,
   filterDocByDepartment,
@@ -415,7 +421,6 @@ function TreeView({
   entries,
   openAction,
   toggleAction,
-  onEditCompany,
   onAddCompany,
   onEditObjective,
   onAddObjective,
@@ -427,7 +432,6 @@ function TreeView({
   entries: Entry[];
   openAction: (entry: Entry) => void;
   toggleAction: (entry: Entry) => void;
-  onEditCompany: (companyId: string) => void;
   onAddCompany: () => void;
   onEditObjective: (objectiveId: string) => void;
   onAddObjective: (companyId: string) => void;
@@ -445,6 +449,8 @@ function TreeView({
   const [collapsed, setCollapsed] = useState<string[]>([]);
   const [menu, setMenu] = useState<TreeMenuTarget | null>(null);
   const [companyPicker, setCompanyPicker] = useState(false);
+  const [showUpdates, setShowUpdates] = useState(false);
+  const [updateQuarter, setUpdateQuarter] = useState<QuarterKey>("1");
   const department = findDepartment(doc, activeDepartment ?? undefined);
   const needle = query.trim().toLowerCase();
   const filtering = filter !== "all" || Boolean(needle);
@@ -498,12 +504,6 @@ function TreeView({
           hint: "A new objective under this company",
           Icon: Plus,
           run: () => onAddObjective(target.companyId),
-        },
-        {
-          label: "Edit company objective",
-          hint: "Title and colour",
-          Icon: Pencil,
-          run: () => onEditCompany(target.companyId),
         },
       ];
     }
@@ -625,6 +625,39 @@ function TreeView({
             ))}
           </div>
         </div>
+
+        <div className="mt-2 flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setShowUpdates((value) => !value)}
+            aria-pressed={showUpdates}
+            className={clsx(
+              "h-8 rounded-[2px] border px-2.5 text-[11.5px]",
+              showUpdates
+                ? "border-ink bg-ink text-sheet"
+                : "border-rule bg-sheet text-muted",
+            )}
+          >
+            Updates
+          </button>
+          {showUpdates ? (
+            <div className="flex h-8 rounded-[2px] border border-rule bg-sheet p-[2px]">
+              {QUARTER_KEYS.map((key) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setUpdateQuarter(key)}
+                  className={clsx(
+                    "h-full rounded-[1px] px-2 font-mono text-[10.5px]",
+                    updateQuarter === key ? "bg-ink text-sheet" : "text-muted",
+                  )}
+                >
+                  Q{key}
+                </button>
+              ))}
+            </div>
+          ) : null}
+        </div>
       </div>
 
       {groups.length === 0 ? (
@@ -744,6 +777,35 @@ function TreeView({
                             </button>
                           ) : null}
                         </div>
+
+                        {showUpdates ? (
+                          <div className="border-t border-rule/40 px-4 py-3 pl-9">
+                            {(() => {
+                              const rows = compileQuarter(objective, updateQuarter);
+                              if (rows.length === 0) {
+                                return (
+                                  <p className="text-[12px] text-muted">
+                                    No Q{updateQuarter} update from this department.
+                                  </p>
+                                );
+                              }
+                              return (
+                                <div className="space-y-2.5 border-l-2 border-rule pl-3">
+                                  {rows.map((row, index) => (
+                                    <div key={`${row.label}-${index}`}>
+                                      <p className="font-mono text-[9px] uppercase tracking-[0.04em] text-muted">
+                                        {row.label}
+                                      </p>
+                                      <p className="mt-0.5 whitespace-pre-wrap text-[12.5px] leading-relaxed">
+                                        {row.text}
+                                      </p>
+                                    </div>
+                                  ))}
+                                </div>
+                              );
+                            })()}
+                          </div>
+                        ) : null}
 
                         {teamExpanded ? (
                           <>
@@ -1380,6 +1442,17 @@ function EditSheet({
               </label>
             ) : null}
 
+            <div className="mt-4">
+              <QuarterlyEditor
+                value={objective.updates}
+                onChange={(next) =>
+                  patchObjective((item) => {
+                    item.updates = next;
+                  })
+                }
+              />
+            </div>
+
           </>
         ) : (
           <>
@@ -1411,6 +1484,17 @@ function EditSheet({
                 className={`${field} h-12`}
               />
             </label>
+
+            <div className="mt-4">
+              <QuarterlyEditor
+                value={kr?.updates}
+                onChange={(next) =>
+                  patchKr((item) => {
+                    item.updates = next;
+                  })
+                }
+              />
+            </div>
 
             <p className="mt-4 font-mono text-[12.5px] text-muted">
               Progress comes from its key initiatives: {kr ? `${krCounts(kr).done} of ${krCounts(kr).total} done` : ""}.
@@ -1666,7 +1750,6 @@ export function MobilePlanner({ onAdd }: { onAdd: (kind: AddKind) => void }) {
             entries={entries}
             openAction={openAction}
             toggleAction={toggleAction}
-            onEditCompany={(companyId) => setEdit({ type: "company", companyId })}
             onAddCompany={addCompanyObjective}
             onEditObjective={(objectiveId) => setEdit({ type: "objective", objectiveId })}
             onAddObjective={addObjective}
