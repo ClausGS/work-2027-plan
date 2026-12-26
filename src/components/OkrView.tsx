@@ -92,6 +92,19 @@ export function OkrView() {
         ? action.status !== "done"
         : action.status === "done";
 
+  const hasVisible = groups.some(
+    ({ company, objectives }) =>
+      textOk(company.title) ||
+      objectives.some(
+        (objective) =>
+          textOk(objective.title) ||
+          objective.keyResults.some(
+            (kr) =>
+              textOk(kr.title) || kr.actions.some((action) => textOk(action.title)),
+          ),
+      ),
+  );
+
   const addObjective = (companyId: string) => {
     const id = crypto.randomUUID();
     update((draft) => {
@@ -219,7 +232,7 @@ export function OkrView() {
           </div>
         </div>
 
-        {groups.length === 0 ? (
+        {groups.length === 0 || (searching && !hasVisible) ? (
           <p className="py-12 text-center text-[13px] text-muted">Nothing matches.</p>
         ) : null}
 
@@ -229,10 +242,10 @@ export function OkrView() {
           const companyText = textOk(company.title);
           const companyObjectives = objectives
             .map((objective) => {
-              const objectiveText = companyText || textOk(objective.title);
+              const objectiveText = textOk(objective.title);
               const krRows = objective.keyResults
                 .map((kr) => {
-                  const krText = objectiveText || textOk(kr.title);
+                  const krText = textOk(kr.title);
                   const actions = kr.actions.filter(
                     (action) => statusOk(action) && (krText || textOk(action.title)),
                   );
@@ -507,7 +520,7 @@ export function OkrView() {
                             })
                           : null}
 
-                        {teamOpen && canAdd ? (
+                        {teamOpen && canAdd && !searching ? (
                           <button
                             type="button"
                             onClick={() => addKeyResult(objective.id)}
@@ -520,7 +533,7 @@ export function OkrView() {
                     );
                   })}
 
-                  {canAdd ? (
+                  {canAdd && !searching ? (
                     <button
                       type="button"
                       onClick={() => addObjective(company.id)}
@@ -535,7 +548,7 @@ export function OkrView() {
           );
         })}
 
-        {activeDepartment && canAdd ? (
+        {activeDepartment && canAdd && !searching ? (
           <button
             type="button"
             onClick={() => setCompanyPicker(true)}
@@ -545,7 +558,7 @@ export function OkrView() {
           </button>
         ) : null}
 
-        {isAdmin && !activeDepartment ? (
+        {isAdmin && !activeDepartment && !searching ? (
           <button
             type="button"
             onClick={() => setCompanyEditor("new")}
