@@ -738,6 +738,7 @@ type TreeMenuTarget =
   | { kind: "company"; title: string; companyId: string }
   | { kind: "objective"; title: string; objectiveId: string }
   | { kind: "kr"; title: string; objectiveId: string; krId: string }
+  | { kind: "bau"; title: string }
   | { kind: "action"; title: string; entry: Entry };
 
 type TreeMenuAction = {
@@ -759,6 +760,7 @@ function TreeView({
   onEditKeyResult,
   onAddKeyResult,
   onAddAction,
+  onAddBau,
 }: {
   doc: ReturnType<typeof usePlan.getState>["doc"];
   entries: Entry[];
@@ -771,6 +773,7 @@ function TreeView({
   onEditKeyResult: (objectiveId: string, krId: string) => void;
   onAddKeyResult: (objectiveId: string) => void;
   onAddAction: (objectiveId: string, krId: string) => void;
+  onAddBau: () => void;
 }) {
   const today = todayIso();
   const [filter, setFilter] = useState<Filter>("all");
@@ -859,6 +862,16 @@ function TreeView({
           hint: "Title and due date",
           Icon: Pencil,
           run: () => onEditKeyResult(target.objectiveId, target.krId),
+        },
+      ];
+    }
+    if (target.kind === "bau") {
+      return [
+        {
+          label: "Add business as usual",
+          hint: "A dated item that is not tied to a key result",
+          Icon: Plus,
+          run: onAddBau,
         },
       ];
     }
@@ -1185,7 +1198,7 @@ function TreeView({
                   className="font-mono text-[10px] font-medium"
                   style={{ color: COMPANY_COLORS.graphite.deep }}
                 >
-                  business as usual
+                  no key result
                   <span className="text-muted">
                     {" · "}
                     {bauEntries.length} {bauEntries.length === 1 ? "initiative" : "initiatives"}
@@ -1195,15 +1208,26 @@ function TreeView({
                   className="mt-0.5 text-[19px] font-semibold leading-tight"
                   style={{ color: COMPANY_COLORS.graphite.deep }}
                 >
-                  Recurring work
+                  Business as usual
                 </h2>
               </div>
+            </button>
+            <button
+              type="button"
+              onClick={() => setMenu({ kind: "bau", title: "Business as usual" })}
+              aria-label="Actions for business as usual"
+              className="mr-2 shrink-0 p-1.5 text-muted active:text-ink"
+            >
+              <EllipsisVertical size={16} />
             </button>
           </div>
 
           {bauExpanded ? (
             bauEntries.length === 0 ? (
-              <p className="px-4 py-3 text-[13px] text-muted">No recurring work.</p>
+              <p className="px-4 py-3 text-[13px] text-muted">
+                Nothing here yet. Use the ⋮ menu to add work that carries dates but does not
+                move a key result.
+              </p>
             ) : (
               bauEntries.map((entry) => (
                 <ActionRow
@@ -2067,6 +2091,23 @@ export function MobilePlanner({ onAdd }: { onAdd: (kind: AddKind) => void }) {
     select({ type: "action", id, objectiveId });
   };
 
+  const addBau = () => {
+    const id = crypto.randomUUID();
+    const start = todayIso().startsWith(String(doc.year))
+      ? todayIso()
+      : `${doc.year}-01-05`;
+    update((draft) => {
+      draft.bau.push({
+        id,
+        title: "New business as usual item",
+        start,
+        end: addDays(start, 4),
+        status: "planned",
+      });
+    });
+    select({ type: "action", id });
+  };
+
   const addCompanyObjective = () => {
     const id = crypto.randomUUID();
     const color =
@@ -2149,6 +2190,7 @@ export function MobilePlanner({ onAdd }: { onAdd: (kind: AddKind) => void }) {
             }
             onAddKeyResult={addKeyResult}
             onAddAction={addAction}
+            onAddBau={addBau}
           />
         ) : null}
         {tab === "dates" ? (
