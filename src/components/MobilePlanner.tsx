@@ -887,17 +887,18 @@ function TreeView({
                       style={{ color: companyPalette.deep }}
                     >
                       company objective
+                      <span className="text-muted">
+                        {" · "}
+                        {teams.length} team {teams.length === 1 ? "objective" : "objectives"}
+                      </span>
                     </div>
                     <h2
-                      className="text-[19px] font-semibold leading-tight"
+                      className="mt-0.5 text-[19px] font-semibold leading-tight"
                       style={{ color: companyPalette.deep }}
                     >
                       {company.title}
                     </h2>
                   </div>
-                  <span className="shrink-0 font-mono text-[11.5px] text-muted">
-                    {teams.length} team {teams.length === 1 ? "objective" : "objectives"}
-                  </span>
                   {companyExpanded ? (
                     <ChevronDown size={18} />
                   ) : (
