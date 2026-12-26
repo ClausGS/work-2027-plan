@@ -84,16 +84,16 @@ export function Header({ onAdd, onOpenSidebar }: { onAdd: (kind: AddKind) => voi
         <Menu size={17} />
       </IconButton>
 
-      <div className="flex size-7 items-center justify-center rounded-[2px] bg-ink font-mono text-[12px] font-medium text-sheet">
-        27
+      <div className="flex h-7 items-center justify-center rounded-[2px] bg-ink px-1.5 font-mono text-[10px] font-semibold tracking-[0.08em] text-sheet">
+        OKR
       </div>
 
       <div className="hidden min-w-0 items-center gap-1.5 sm:flex">
         <span className="shrink-0 text-[13px] font-semibold tracking-[-0.01em]">
-          Work 2027
+          2027
         </span>
         <span className="shrink-0 text-[13px] text-muted">—</span>
-        <DepartmentSwitcher />
+        <DepartmentSwitcher onManage={() => setView("departments")} />
       </div>
 
       <nav className="ml-2 flex h-full items-stretch md:ml-5" aria-label="Views">

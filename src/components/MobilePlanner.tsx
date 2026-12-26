@@ -6,17 +6,13 @@ import {
   Check,
   ChevronDown,
   ChevronRight,
-  ChevronsDownUp,
-  ChevronsUpDown,
   Compass,
   Diamond,
   EllipsisVertical,
-  ListChecks,
   ListTree,
   Pencil,
   Plus,
   Search,
-  Target,
   X,
 } from "lucide-react";
 import clsx from "clsx";
@@ -29,9 +25,9 @@ import {
   STATUS,
 } from "@/lib/colors";
 import { getCompanyGroups, objectivePalette } from "@/lib/companies";
-import { DepartmentSwitcher } from "./Departments";
+import { DepartmentSwitcher, DepartmentsPage } from "./Departments";
 import { canEditDepartment, departmentOf, filterDocByDepartment } from "@/lib/departments";
-import { krCounts, krProgress, objectiveProgress } from "@/lib/rows";
+import { krCounts, objectiveProgress } from "@/lib/rows";
 import {
   addDays,
   dayDiff,
@@ -50,11 +46,10 @@ import type {
   Objective,
 } from "@/lib/types";
 import type { AddKind } from "./Header";
-import { AutoTextarea, Progress } from "./ui";
+import { AutoTextarea } from "./ui";
 
 type Entry = { action: Action; objective?: Objective; kr?: KeyResult };
-type Tab = "now" | "plan" | "tree" | "dates" | "okrs";
-type PlanMode = "date" | "objective";
+type Tab = "now" | "tree" | "dates";
 type Filter = "open" | "all" | "done";
 type ObjectiveEditTarget =
   | { type: "objective"; objectiveId: string }
@@ -397,346 +392,6 @@ function NowView({
   );
 }
 
-function PlanView({
-  doc,
-  entries,
-  openAction,
-  toggleAction,
-}: {
-  doc: ReturnType<typeof usePlan.getState>["doc"];
-  entries: Entry[];
-  openAction: (entry: Entry) => void;
-  toggleAction: (entry: Entry) => void;
-}) {
-  const activeDepartment = usePlan((state) => state.activeDepartment);
-  const hideEmpty = Boolean(activeDepartment);
-  const today = todayIso();
-  const [mode, setMode] = useState<PlanMode>("objective");
-  const [filter, setFilter] = useState<Filter>("all");
-  const [collapsed, setCollapsed] = useState<string[]>([]);
-  const [query, setQuery] = useState("");
-  const needle = query.trim().toLowerCase();
-
-  const visible = entries.filter((entry) => {
-    if (filter === "open" && entry.action.status === "done") return false;
-    if (filter === "done" && entry.action.status !== "done") return false;
-    if (!needle) return true;
-    const haystack = `${entry.action.title} ${entry.objective?.title ?? "business as usual"} ${entry.kr?.title ?? ""}`;
-    return haystack.toLowerCase().includes(needle);
-  });
-
-  if (mode === "objective") {
-    // Keep the original order within each group of open or completed actions.
-    visible.sort((a, b) => Number(a.action.status === "done") - Number(b.action.status === "done"));
-  }
-
-  const objectiveGroups = doc.objectives
-    .map((objective) => ({
-      objective,
-      actions: visible.filter((entry) => entry.objective?.id === objective.id),
-    }))
-    .filter(({ actions }) => actions.length > 0 || (!needle && filter === "all"));
-  const matchesCompany = (objective: Objective, companyId: string) =>
-    companyId === "unassigned"
-      ? !(doc.companyObjectives ?? []).some((company) => company.id === objective.companyId)
-      : objective.companyId === companyId;
-  const companyPlanGroups = getCompanyGroups(doc, { hideEmpty })
-    .map((group) => ({
-      company: group.company,
-      objectives: objectiveGroups.filter(({ objective }) =>
-        matchesCompany(objective, group.company.id),
-      ),
-    }))
-    .filter((group) => group.objectives.length > 0);
-  const companyKeys = companyPlanGroups.map(({ company }) => `company:${company.id}`);
-  const groupIds = [
-    ...companyKeys,
-    ...objectiveGroups.map(({ objective }) => objective.id),
-  ];
-  const allCollapsed = groupIds.every((id) => collapsed.includes(id));
-
-  function toggleSection(id: string) {
-    setCollapsed((ids) =>
-      ids.includes(id) ? ids.filter((key) => key !== id) : [...ids, id],
-    );
-  }
-
-  function toggleAll() {
-    const resultIds = objectiveGroups.flatMap(({ objective }) =>
-      objective.keyResults.map((kr) => `kr:${kr.id}`),
-    );
-    setCollapsed(allCollapsed ? [] : [...companyKeys, ...groupIds, ...resultIds]);
-  }
-
-  function renderAction(entry: Entry) {
-    return (
-      <ActionRow
-        key={entry.action.id}
-        entry={entry}
-        today={today}
-        grouped={mode === "objective"}
-        color={objectivePalette(doc, entry.objective).base}
-        onOpen={() => openAction(entry)}
-        onToggle={() => toggleAction(entry)}
-      />
-    );
-  }
-
-  function groupHeader(id: string, title: string, color: string, progress?: number) {
-    const expanded = !collapsed.includes(id);
-    return (
-      <h2>
-        <button
-          type="button"
-          aria-expanded={expanded}
-          onClick={() => toggleSection(id)}
-          className="flex min-h-12 w-full items-center gap-2 border-t-[3px] border-b border-rule px-4 py-2.5 text-left"
-          style={{ borderTopColor: color }}
-        >
-          <span className="min-w-0 flex-1 wrap-anywhere text-[18px] font-bold leading-tight">
-            {title}
-          </span>
-          {progress !== undefined ? (
-            <span className="font-mono text-[12.5px] text-muted">{Math.round(progress)}%</span>
-          ) : null}
-          {expanded ? <ChevronDown size={18} /> : <ChevronRight size={18} />}
-        </button>
-      </h2>
-    );
-  }
-
-  const months = monthNames();
-  const groups = months
-    .map((label, index) => ({
-      label,
-      entries: visible
-        .filter((entry) => Number(entry.action.start.slice(5, 7)) === index + 1)
-        .sort((a, b) => a.action.start.localeCompare(b.action.start)),
-    }))
-    .filter((group) => group.entries.length > 0);
-
-  return (
-    <div className="pb-6">
-      <div className="px-4 pt-5">
-        <div className="flex items-center justify-between gap-2">
-          <h1 className="text-[36px] font-semibold leading-none tracking-[-0.035em]">Plan</h1>
-          {mode === "objective" && groupIds.length > 0 ? (
-            <button
-              type="button"
-              className="-my-1 flex min-h-11 items-center gap-1.5 text-[13px] font-medium text-ink/80"
-              onClick={toggleAll}
-            >
-              {allCollapsed ? <ChevronsUpDown size={16} /> : <ChevronsDownUp size={16} />}
-              {allCollapsed ? "Expand all" : "Collapse all"}
-            </button>
-          ) : null}
-        </div>
-        <p className="mt-2 font-mono text-[13px] text-muted">
-          {entries.length} initiatives · {entries.filter((entry) => entry.action.status === "done").length} done
-        </p>
-      </div>
-
-      <div className="sticky top-0 z-10 mt-4 border-y border-rule bg-paper/95 px-4 py-2.5 backdrop-blur">
-        <div className="flex rounded-[2px] border border-rule bg-sheet p-[2px]">
-          {(
-            [
-              ["date", "By date"],
-              ["objective", "By objective"],
-            ] as const
-          ).map(([value, label]) => (
-            <button
-              key={value}
-              type="button"
-              onClick={() => setMode(value)}
-              className={clsx(
-                "flex-1 rounded-[1px] py-2 text-[13px]",
-                mode === value ? "bg-ink text-sheet" : "text-muted",
-              )}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-
-        <div className="mt-2 flex gap-1.5">
-          <label className="relative min-w-0 flex-1">
-            <Search
-              size={15}
-              className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted"
-            />
-            <input
-              value={query}
-              onChange={(event) => {
-                setQuery(event.target.value);
-                setCollapsed([]);
-              }}
-              placeholder="Find an initiative"
-              className="h-10 w-full rounded-[2px] border border-rule bg-sheet pl-9 pr-2 text-[14px] placeholder:text-muted/60 focus:border-ink/30 focus:outline-none"
-            />
-            {query ? (
-              <button
-                type="button"
-                aria-label="Clear search"
-                onClick={() => setQuery("")}
-                className="absolute right-1.5 top-1/2 -translate-y-1/2 p-1 text-muted"
-              >
-                <X size={14} />
-              </button>
-            ) : null}
-          </label>
-          <div className="flex h-10 shrink-0 rounded-[2px] border border-rule bg-sheet p-[2px]">
-            {(
-              [
-                ["open", "Open"],
-                ["all", "All"],
-                ["done", "Done"],
-              ] as const
-            ).map(([value, label]) => (
-              <button
-                key={value}
-                type="button"
-                onClick={() => setFilter(value)}
-                className={clsx(
-                  "h-full rounded-[1px] px-2.5 text-[12px]",
-                  filter === value ? "bg-ink text-sheet" : "text-muted",
-                )}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      {visible.length === 0 ? (
-        <div className="px-4 py-14 text-center">
-          <p className="text-[14px] text-muted">Nothing matches.</p>
-          <button
-            type="button"
-            onClick={() => {
-              setQuery("");
-              setFilter("all");
-            }}
-            className="mt-2 text-[14px] font-medium underline decoration-rule underline-offset-4"
-          >
-            Clear filters
-          </button>
-        </div>
-      ) : mode === "date" ? (
-        <div className="mt-2">
-          {groups.map((group) => (
-            <Section key={group.label} title={group.label} meta={`${group.entries.length}`}>
-              {group.entries.map(renderAction)}
-            </Section>
-          ))}
-        </div>
-      ) : (
-        <div className="mt-2">
-          {companyPlanGroups.map(({ company, objectives }) => {
-            const companyKey = `company:${company.id}`;
-            const companyPalette = COMPANY_COLORS[company.color];
-            const companyExpanded = !collapsed.includes(companyKey);
-            return (
-              <section
-                key={company.id}
-                className="mt-6 border-l-[6px]"
-                style={{ borderColor: companyPalette.base }}
-              >
-                <button
-                  type="button"
-                  aria-expanded={companyExpanded}
-                  onClick={() => toggleSection(companyKey)}
-                  className="flex w-full items-center gap-2 px-4 py-2.5 text-left"
-                  style={{ backgroundColor: companyPalette.soft }}
-                >
-                  <div className="min-w-0 flex-1">
-                    <div
-                      className="font-mono text-[10px] font-medium"
-                      style={{ color: companyPalette.deep }}
-                    >
-                      company objective
-                    </div>
-                    <h2
-                      className="text-[19px] font-semibold leading-tight"
-                      style={{ color: companyPalette.deep }}
-                    >
-                      {company.title}
-                    </h2>
-                  </div>
-                  <span className="shrink-0 font-mono text-[11.5px] text-muted">
-                    {objectives.length} department{" "}
-                    {objectives.length === 1 ? "objective" : "objectives"}
-                  </span>
-                  {companyExpanded ? (
-                    <ChevronDown size={18} />
-                  ) : (
-                    <ChevronRight size={18} />
-                  )}
-                </button>
-
-                {companyExpanded
-                  ? objectives.map(({ objective, actions }) => {
-                      const progress = objectiveProgress(objective);
-                      return (
-                        <div key={objective.id} className="mt-4">
-                          {groupHeader(
-                            objective.id,
-                            objective.title || "Untitled objective",
-                            companyPalette.base,
-                            progress,
-                          )}
-                          {!collapsed.includes(objective.id) &&
-                            objective.keyResults.map((kr) => {
-                              const krEntries = actions.filter(
-                                (entry) => entry.kr?.id === kr.id,
-                              );
-                              if (krEntries.length === 0) return null;
-                              const resultId = `kr:${kr.id}`;
-                              const expanded = !collapsed.includes(resultId);
-                              const counts = krCounts(kr);
-                              return (
-                                <div
-                                  key={kr.id}
-                                  className="border-b border-ink/20 last:border-b-0"
-                                >
-                                  <h3>
-                                    <button
-                                      type="button"
-                                      aria-expanded={expanded}
-                                      onClick={() => toggleSection(resultId)}
-                                      className="flex min-h-11 w-full items-center gap-2 px-4 py-2.5 text-left"
-                                    >
-                                      <span className="min-w-0 flex-1 text-[16px] font-semibold leading-snug text-balance wrap-anywhere">
-                                        {kr.title || "Untitled key result"}
-                                      </span>
-                                      <span className="shrink-0 font-mono text-[12.5px] text-muted">
-                                        {counts.done}/{counts.total}
-                                      </span>
-                                      {expanded ? (
-                                        <ChevronDown size={16} />
-                                      ) : (
-                                        <ChevronRight size={16} />
-                                      )}
-                                    </button>
-                                  </h3>
-                                  {expanded && krEntries.map(renderAction)}
-                                </div>
-                              );
-                            })}
-                        </div>
-                      );
-                    })
-                  : null}
-              </section>
-            );
-          })}
-
-        </div>
-      )}
-    </div>
-  );
-}
-
 type TreeMenuTarget =
   | { kind: "company"; title: string; companyId: string }
   | { kind: "objective"; title: string; objectiveId: string }
@@ -1031,9 +686,6 @@ function TreeView({
                             <div className="min-w-0 flex-1">
                               <div className="font-mono text-[10px] text-muted">
                                 department objective
-                                {departmentOf(doc, objective)
-                                  ? ` · ${departmentOf(doc, objective)?.name}`
-                                  : ""}
                               </div>
                               <h3 className="mt-0.5 text-[19px] font-semibold leading-tight tracking-[-0.02em]">
                                 {objective.title || "Untitled objective"}
@@ -1300,184 +952,6 @@ function DatesView({
           ))
         )}
       </Section>
-    </div>
-  );
-}
-
-function OkrsView({
-  doc,
-  onEditCompany,
-  onAddCompany,
-  onEditObjective,
-  onEditKeyResult,
-  onAddKeyResult,
-  onAddObjective,
-}: {
-  doc: ReturnType<typeof usePlan.getState>["doc"];
-  onEditCompany: (companyId: string) => void;
-  onAddCompany: () => void;
-  onEditObjective: (objectiveId: string) => void;
-  onEditKeyResult: (objectiveId: string, krId: string) => void;
-  onAddKeyResult: (objectiveId: string) => void;
-  onAddObjective: (companyId: string) => void;
-}) {
-  const role = usePlan((state) => state.role);
-  const activeDepartment = usePlan((state) => state.activeDepartment);
-  const isAdmin = role?.kind === "admin";
-  const canAdd = isAdmin || canEditDepartment(role, activeDepartment ?? undefined);
-  const groups = getCompanyGroups(doc, { hideEmpty: Boolean(activeDepartment) });
-
-  return (
-    <div className="pb-8">
-      <div className="px-4 pt-5">
-        <h1 className="text-[36px] font-semibold leading-none tracking-[-0.035em]">OKRs</h1>
-        <p className="mt-2 font-mono text-[13px] text-muted">
-          {doc.objectives.length} department objectives ·{" "}
-          {(doc.companyObjectives ?? []).length}{" "}
-          {(doc.companyObjectives ?? []).length === 1
-            ? "company objective"
-            : "company objectives"}
-        </p>
-      </div>
-
-      {groups.map(({ company, objectives }) => {
-        const companyPalette = COMPANY_COLORS[company.color];
-        const editable = company.id !== "unassigned";
-        return (
-          <section
-            key={company.id}
-            className="mt-6 border-l-[6px]"
-            style={{ borderColor: companyPalette.base }}
-          >
-            <button
-              type="button"
-              disabled={!editable}
-              onClick={() => editable && onEditCompany(company.id)}
-              className="flex w-full flex-wrap items-center gap-x-2 gap-y-1 px-4 py-2.5 text-left active:bg-paper/60"
-              style={{ backgroundColor: companyPalette.soft }}
-            >
-              <span
-                className="font-mono text-[10px] font-medium"
-                style={{ color: companyPalette.deep }}
-              >
-                company objective
-              </span>
-              <h2
-                className="text-[20px] font-semibold leading-tight tracking-[-0.02em]"
-                style={{ color: companyPalette.deep }}
-              >
-                {company.title}
-              </h2>
-              <span className="font-mono text-[11.5px] text-muted">
-                {objectives.length} department{" "}
-                {objectives.length === 1 ? "objective" : "objectives"}
-              </span>
-              {editable && isAdmin ? (
-                <Pencil size={13} className="ml-auto text-muted/50" />
-              ) : null}
-            </button>
-
-            {objectives.map((objective) => {
-              const progress = objectiveProgress(objective);
-              const editableObjective = canEditDepartment(role, objective.departmentId);
-              return (
-                <div key={objective.id} className="mt-4">
-                  <button
-                    type="button"
-                    onClick={() => onEditObjective(objective.id)}
-                    className="block w-full px-4 pt-3 text-left active:bg-paper/60"
-                  >
-                    <div className="flex items-baseline justify-between gap-2">
-                      <span className="font-mono text-[10px] text-muted">
-                        department objective
-                        {departmentOf(doc, objective)
-                          ? ` · ${departmentOf(doc, objective)?.name}`
-                          : ""}
-                      </span>
-                      <span className="flex shrink-0 items-center gap-1.5 font-mono text-[12px] text-muted">
-                        {Math.round(progress)}%
-                        {editableObjective ? (
-                          <Pencil size={13} className="text-muted/50" />
-                        ) : null}
-                      </span>
-                    </div>
-                    <h2 className="mt-1 text-[26px] font-semibold leading-tight tracking-[-0.02em]">
-                      {objective.title || "Untitled objective"}
-                    </h2>
-                    <div className="mt-2">
-                      <Progress value={progress} color={companyPalette.base} />
-                    </div>
-                  </button>
-
-                  <div className="mt-3">
-                    {objective.keyResults.map((kr) => {
-                      const counts = krCounts(kr);
-                      const value = krProgress(kr);
-                      return (
-                        <button
-                          key={kr.id}
-                          type="button"
-                          onClick={() => onEditKeyResult(objective.id, kr.id)}
-                          className="block w-full border-t border-rule/60 px-4 py-3 text-left active:bg-paper/60"
-                        >
-                          <div className="flex items-start gap-2">
-                            <span className="min-w-0 flex-1 text-[16px] leading-snug">
-                              {kr.title || "Untitled key result"}
-                            </span>
-                            <span className="flex shrink-0 items-center gap-1.5 font-mono text-[12.5px] text-muted">
-                              {Math.round(value)}%
-                              {editableObjective ? (
-                                <Pencil size={12} className="text-muted/50" />
-                              ) : null}
-                            </span>
-                          </div>
-                          <div className="mt-1.5 flex items-center gap-2">
-                            <Progress value={value} color={companyPalette.base} />
-                          </div>
-                          <p className="mt-1 font-mono text-[12.5px] text-muted">
-                            {counts.done}/{counts.total} initiatives · due {formatShort(kr.due)}
-                            {value === 100 && counts.total > 0 ? " · complete" : ""}
-                          </p>
-                        </button>
-                      );
-                    })}
-
-                    {canAdd && editableObjective ? (
-                      <button
-                        type="button"
-                        onClick={() => onAddKeyResult(objective.id)}
-                        className="flex w-full items-center justify-center gap-1.5 border-t border-dashed border-rule py-3.5 text-[14px] text-muted active:bg-paper/60"
-                      >
-                        <Plus size={14} /> Add key result
-                      </button>
-                    ) : null}
-                  </div>
-                </div>
-              );
-            })}
-
-            {editable && canAdd ? (
-              <button
-                type="button"
-                onClick={() => onAddObjective(company.id)}
-                className="mx-4 mt-3 flex w-[calc(100%-2rem)] items-center justify-center gap-1.5 border border-dashed border-rule py-3.5 text-[14px] text-muted active:bg-paper/60"
-              >
-                <Plus size={14} /> Add department objective
-              </button>
-            ) : null}
-          </section>
-        );
-      })}
-
-      {isAdmin ? (
-        <button
-          type="button"
-          onClick={onAddCompany}
-          className="mx-4 mt-6 flex w-[calc(100%-2rem)] items-center justify-center gap-1.5 border border-dashed border-rule py-3.5 text-[14px] text-muted active:bg-paper/60"
-        >
-          <Plus size={14} /> Add company objective
-        </button>
-      ) : null}
     </div>
   );
 }
@@ -1937,6 +1411,7 @@ export function MobilePlanner({ onAdd }: { onAdd: (kind: AddKind) => void }) {
 
   const [tab, setTab] = useState<Tab>("now");
   const [edit, setEdit] = useState<EditTarget | null>(null);
+  const [manageDepartments, setManageDepartments] = useState(false);
   const mainRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -2047,15 +1522,15 @@ export function MobilePlanner({ onAdd }: { onAdd: (kind: AddKind) => void }) {
         style={{ paddingTop: "env(safe-area-inset-top)" }}
       >
         <div className="flex h-14 min-w-0 items-center gap-2 px-4">
-          <div className="flex size-7 shrink-0 items-center justify-center rounded-[2px] bg-ink font-mono text-[14px] font-medium text-sheet">
-            27
+          <div className="flex h-7 shrink-0 items-center justify-center rounded-[2px] bg-ink px-1.5 font-mono text-[11px] font-semibold tracking-[0.08em] text-sheet">
+            OKR
           </div>
           <div className="flex min-w-0 flex-1 items-center gap-1.5">
             <span className="shrink-0 text-[16px] font-semibold tracking-[-0.01em]">
-              Work 2027
+              2027
             </span>
             <span className="shrink-0 text-[15px] text-muted">—</span>
-            <DepartmentSwitcher />
+            <DepartmentSwitcher onManage={() => setManageDepartments(true)} />
           </div>
           <div className="flex shrink-0 items-center gap-2.5">
             <MobileSync />
@@ -2078,14 +1553,6 @@ export function MobilePlanner({ onAdd }: { onAdd: (kind: AddKind) => void }) {
             openMilestone={(milestone) => select({ type: "milestone", id: milestone.id })}
             toggleMilestone={toggleMilestone}
             openFixed={(fixed) => select({ type: "fixed", id: fixed.id })}
-          />
-        ) : null}
-        {tab === "plan" ? (
-          <PlanView
-            doc={viewDoc}
-            entries={entries}
-            openAction={openAction}
-            toggleAction={toggleAction}
           />
         ) : null}
         {tab === "tree" ? (
@@ -2114,19 +1581,6 @@ export function MobilePlanner({ onAdd }: { onAdd: (kind: AddKind) => void }) {
             onAdd={onAdd}
           />
         ) : null}
-        {tab === "okrs" ? (
-          <OkrsView
-            doc={viewDoc}
-            onEditCompany={(companyId) => setEdit({ type: "company", companyId })}
-            onAddCompany={addCompanyObjective}
-            onEditObjective={(objectiveId) => setEdit({ type: "objective", objectiveId })}
-            onEditKeyResult={(objectiveId, krId) =>
-              setEdit({ type: "keyResult", objectiveId, krId })
-            }
-            onAddKeyResult={addKeyResult}
-            onAddObjective={addObjective}
-          />
-        ) : null}
       </div>
 
       <nav
@@ -2137,10 +1591,8 @@ export function MobilePlanner({ onAdd }: { onAdd: (kind: AddKind) => void }) {
         {(
           [
             ["now", "Now", Compass],
-            ["plan", "Plan", ListChecks],
-            ["tree", "Tree", ListTree],
+            ["tree", "OKRs", ListTree],
             ["dates", "Dates", CalendarDays],
-            ["okrs", "OKRs", Target],
           ] as const
         ).map(([value, label, Icon]) => (
           <button
@@ -2161,6 +1613,12 @@ export function MobilePlanner({ onAdd }: { onAdd: (kind: AddKind) => void }) {
           </button>
         ))}
       </nav>
+
+      {manageDepartments ? (
+        <div className="fixed inset-0 z-[90] bg-paper">
+          <DepartmentsPage onClose={() => setManageDepartments(false)} />
+        </div>
+      ) : null}
 
       {edit ? (
         edit.type === "company" ? (

@@ -9,6 +9,7 @@ import { Sidebar } from "./Sidebar";
 import { Timeline } from "./Timeline";
 import { OkrView } from "./OkrView";
 import { CapacityView } from "./CapacityView";
+import { DepartmentsPage } from "./Departments";
 import { DetailDrawer } from "./DetailDrawer";
 import { AddDialog } from "./AddDialog";
 import { LoginGate } from "./LoginGate";
@@ -40,6 +41,7 @@ export function PlannerApp() {
   const setSidebarOpen = usePlan((state) => state.setSidebarOpen);
   const setSidebarCollapsed = usePlan((state) => state.setSidebarCollapsed);
   const selection = usePlan((state) => state.selection);
+  const setView = usePlan((state) => state.setView);
 
   const [addKind, setAddKind] = useState<AddKind | null>(null);
   const [retry, setRetry] = useState(0);
@@ -266,6 +268,9 @@ export function PlannerApp() {
         <main className="min-w-0 flex-1">
           {view === "timeline" ? <Timeline /> : null}
           {view === "okrs" ? <OkrView /> : null}
+          {view === "departments" ? (
+            <DepartmentsPage onClose={() => setView("okrs")} />
+          ) : null}
           {view === "capacity" ? <CapacityView /> : null}
         </main>
       </div>

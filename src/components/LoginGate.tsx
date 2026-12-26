@@ -34,11 +34,11 @@ export function LoginGate({
 
       <div className="relative w-full max-w-[420px]">
         <div className="mb-8 flex items-center gap-2.5">
-          <div className="flex size-7 items-center justify-center rounded-[2px] bg-ink font-mono text-[12px] font-medium text-sheet">
-            27
+          <div className="flex h-7 items-center justify-center rounded-[2px] bg-ink px-1.5 font-mono text-[10px] font-semibold tracking-[0.08em] text-sheet">
+            OKR
           </div>
           <span className="font-mono text-[11px] tracking-[0.02em] text-muted">
-            Work plan · private
+            2027 · private
           </span>
         </div>
 

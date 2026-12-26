@@ -1,52 +1,53 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import {
+  Check,
+  ChevronDown,
+  ChevronRight,
+  EllipsisVertical,
+  Plus,
+  Search,
+  X,
+} from "lucide-react";
+import clsx from "clsx";
 import { usePlan } from "@/lib/store";
-import {
-  COMPANY_COLORS,
-  COMPANY_COLOR_ORDER,
-  COLOR_ORDER,
-  STATUS,
-  STATUS_ORDER,
-} from "@/lib/colors";
+import { COMPANY_COLORS, COMPANY_COLOR_ORDER } from "@/lib/colors";
 import { getCompanyGroups } from "@/lib/companies";
-import {
-  canEditDepartment,
-  departmentOf,
-  filterDocByDepartment,
-} from "@/lib/departments";
-import { krProgress, objectiveProgress } from "@/lib/rows";
-import { addDays, todayIso } from "@/lib/date";
+import { canEditDepartment, filterDocByDepartment } from "@/lib/departments";
+import { krCounts, objectiveProgress } from "@/lib/rows";
+import { addDays, formatDayMonth, todayIso } from "@/lib/date";
 import type {
   CompanyColor,
   CompanyObjective,
   Department,
   KeyResult,
-  Objective,
-  Status,
 } from "@/lib/types";
 import {
-  AutoTextarea,
   Button,
   DangerButton,
   Dialog,
   Field,
   inputClass,
-  Progress,
 } from "./ui";
 
-function nextDate(docYear: number): string {
-  const today = todayIso();
-  return today.startsWith(String(docYear)) ? today : `${docYear}-01-05`;
-}
+type Filter = "all" | "open" | "done";
 
 export function OkrView() {
   const storedDoc = usePlan((state) => state.doc);
   const activeDepartment = usePlan((state) => state.activeDepartment);
   const role = usePlan((state) => state.role);
   const update = usePlan((state) => state.update);
+  const select = usePlan((state) => state.select);
+
+  const [collapsed, setCollapsed] = useState<string[]>([]);
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState<Filter>("all");
+  const [menu, setMenu] = useState<string | null>(null);
   const [companyEditor, setCompanyEditor] = useState<CompanyObjective | "new" | null>(null);
+  const [objectiveEditor, setObjectiveEditor] = useState<string | null>(null);
+  const [krEditor, setKrEditor] = useState<{ objectiveId: string; krId: string } | null>(null);
+
   const doc = useMemo(
     () => filterDocByDepartment(storedDoc, activeDepartment),
     [storedDoc, activeDepartment],
@@ -54,25 +55,76 @@ export function OkrView() {
   const groups = getCompanyGroups(doc, { hideEmpty: Boolean(activeDepartment) });
   const isAdmin = role?.kind === "admin";
   const canAdd = isAdmin || canEditDepartment(role, activeDepartment ?? undefined);
+  const needle = query.trim().toLowerCase();
+  const filtering = filter !== "all" || Boolean(needle);
 
-  const addTeamObjective = (companyId: string) => {
-    const color = COLOR_ORDER[doc.objectives.length % COLOR_ORDER.length];
+  const toggle = (key: string) =>
+    setCollapsed((keys) =>
+      keys.includes(key) ? keys.filter((item) => item !== key) : [...keys, key],
+    );
+
+  const addObjective = (companyId: string) => {
+    const id = crypto.randomUUID();
     update((draft) => {
       draft.objectives.push({
-        id: crypto.randomUUID(),
+        id,
         title: "",
-        color,
+        color: "slate",
         quarter: 0,
         companyId,
         departmentId: activeDepartment ?? undefined,
         keyResults: [],
       });
     });
+    setObjectiveEditor(id);
+  };
+
+  const addKeyResult = (objectiveId: string) => {
+    const id = crypto.randomUUID();
+    update((draft) => {
+      const objective = draft.objectives.find((item) => item.id === objectiveId);
+      if (!objective) return;
+      objective.keyResults.push({
+        id,
+        title: "",
+        due: `${draft.year}-12-31`,
+        actions: [],
+      });
+    });
+    setKrEditor({ objectiveId, krId: id });
+  };
+
+  const addAction = (objectiveId: string, krId: string) => {
+    const id = crypto.randomUUID();
+    const start = todayIso().startsWith(String(doc.year)) ? todayIso() : `${doc.year}-01-05`;
+    update((draft) => {
+      const objective = draft.objectives.find((item) => item.id === objectiveId);
+      const kr = objective?.keyResults.find((item) => item.id === krId);
+      if (!kr) return;
+      kr.actions.push({
+        id,
+        title: "New key initiative",
+        start,
+        end: addDays(start, 4),
+        status: "planned",
+      });
+    });
+    select({ type: "action", id, objectiveId });
+  };
+
+  const toggleAction = (objectiveId: string, actionId: string) => {
+    update((draft) => {
+      const objective = draft.objectives.find((item) => item.id === objectiveId);
+      for (const kr of objective?.keyResults ?? []) {
+        const action = kr.actions.find((item) => item.id === actionId);
+        if (action) action.status = action.status === "done" ? "planned" : "done";
+      }
+    });
   };
 
   return (
     <div className="h-full overflow-y-auto bg-paper">
-      <div className="mx-auto max-w-[1240px] px-5 py-7 md:px-8 md:py-9">
+      <div className="mx-auto max-w-[1120px] px-5 py-7 md:px-8 md:py-9">
         <div className="flex flex-wrap items-end justify-between gap-4 border-b border-ink/20 pb-4">
           <div>
             <h1 className="text-[24px] font-semibold leading-none tracking-[-0.03em]">OKRs</h1>
@@ -93,87 +145,449 @@ export function OkrView() {
           </div>
         </div>
 
+        <div className="sticky top-0 z-30 -mx-5 mt-4 border-b border-rule bg-paper/95 px-5 py-2.5 backdrop-blur md:-mx-8 md:px-8">
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="relative min-w-[220px] flex-1">
+              <Search
+                size={14}
+                className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted"
+              />
+              <input
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder="Find an objective, key result or initiative"
+                className="h-9 w-full rounded-[2px] border border-rule bg-sheet pl-8 pr-8 text-[13px] placeholder:text-muted/60 focus:border-ink/30 focus:outline-none"
+              />
+              {query ? (
+                <button
+                  type="button"
+                  aria-label="Clear search"
+                  onClick={() => setQuery("")}
+                  className="absolute right-1.5 top-1/2 -translate-y-1/2 p-1 text-muted"
+                >
+                  <X size={13} />
+                </button>
+              ) : null}
+            </label>
+            <div className="flex h-9 shrink-0 rounded-[2px] border border-rule bg-sheet p-[2px]">
+              {(
+                [
+                  ["all", "All"],
+                  ["open", "Open"],
+                  ["done", "Done"],
+                ] as const
+              ).map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  onClick={() => setFilter(value)}
+                  className={clsx(
+                    "h-full rounded-[1px] px-3 text-[12px]",
+                    filter === value ? "bg-ink text-sheet" : "text-muted hover:text-ink",
+                  )}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {groups.length === 0 ? (
+          <p className="py-12 text-center text-[13px] text-muted">Nothing matches.</p>
+        ) : null}
+
         {groups.map(({ company, objectives }) => {
           const palette = COMPANY_COLORS[company.color];
-          const editable = company.id !== "unassigned" && isAdmin;
+          const companyKey = `company:${company.id}`;
+          const companyOpen = !collapsed.includes(companyKey);
+          const editableCompany = company.id !== "unassigned" && isAdmin;
           return (
             <section
               key={company.id}
-              className="mt-8 border-l-[6px] pl-4"
+              className="mt-7 border-l-[6px]"
               style={{ borderColor: palette.base }}
             >
-              <div
-                className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-2"
-                style={{ backgroundColor: palette.soft }}
-              >
-                <span
-                  className="font-mono text-[9px] font-medium tracking-[0.02em]"
-                  style={{ color: palette.deep }}
+              <div className="flex items-center" style={{ backgroundColor: palette.soft }}>
+                <button
+                  type="button"
+                  aria-expanded={companyOpen}
+                  onClick={() => toggle(companyKey)}
+                  className="flex min-w-0 flex-1 items-center gap-2 px-4 py-2.5 text-left"
                 >
-                  company objective
-                </span>
-                <h2
-                  className="text-[19px] font-semibold tracking-[-0.02em]"
-                  style={{ color: palette.deep }}
-                >
-                  {company.title}
-                </h2>
-                <span className="font-mono text-[9.5px] text-muted">
-                  {objectives.length} department{" "}
-                  {objectives.length === 1 ? "objective" : "objectives"}
-                </span>
-                {editable ? (
-                  <button
-                    type="button"
-                    onClick={() => setCompanyEditor(company)}
-                    aria-label="Edit company objective"
-                    className="ml-auto p-1 text-muted transition-colors hover:text-ink"
+                  <span className="shrink-0" style={{ color: palette.deep }}>
+                    {companyOpen ? <ChevronDown size={18} /> : <ChevronRight size={18} />}
+                  </span>
+                  <span
+                    className="font-mono text-[9.5px] font-medium uppercase tracking-[0.04em]"
+                    style={{ color: palette.deep }}
                   >
-                    <Pencil size={13} />
-                  </button>
+                    company objective
+                  </span>
+                  <h2
+                    className="min-w-0 truncate text-[20px] font-semibold tracking-[-0.02em]"
+                    style={{ color: palette.deep }}
+                  >
+                    {company.title || "Untitled company objective"}
+                  </h2>
+                  <span className="ml-auto shrink-0 font-mono text-[10.5px] text-muted">
+                    {objectives.length} department{" "}
+                    {objectives.length === 1 ? "objective" : "objectives"}
+                  </span>
+                </button>
+                {editableCompany ? (
+                  <Kebab
+                    id={`company:${company.id}`}
+                    menu={menu}
+                    setMenu={setMenu}
+                    label={`Actions for ${company.title}`}
+                    actions={[
+                      {
+                        label: "Add department objective",
+                        hint: "A new objective under this company",
+                        run: () => addObjective(company.id),
+                      },
+                      {
+                        label: "Edit company objective",
+                        hint: "Title and colour",
+                        run: () => setCompanyEditor(company),
+                      },
+                    ]}
+                  />
                 ) : null}
               </div>
 
-              <div className="mt-5 grid grid-cols-1 gap-y-10 min-[1120px]:grid-cols-2 min-[1500px]:grid-cols-4 min-[1120px]:gap-x-8">
-                {objectives.map((objective) => (
-                  <fieldset
-                    key={objective.id}
-                    disabled={!canEditDepartment(role, objective.departmentId)}
-                    className="min-w-0"
-                  >
-                    <ObjectiveColumn
-                      objective={objective}
-                      docYear={doc.year}
-                      palette={palette}
-                      departmentName={departmentOf(doc, objective)?.name}
-                      departments={doc.departments ?? []}
-                      canAssign={isAdmin}
-                    />
-                  </fieldset>
-                ))}
-                {canAdd ? (
-                  <button
-                    type="button"
-                    onClick={() => addTeamObjective(company.id)}
-                    className="flex min-h-[150px] flex-col items-center justify-center gap-2 border border-dashed border-rule text-[12px] text-muted transition-colors hover:border-ink/30 hover:text-ink"
-                  >
-                    <Plus size={16} />
-                    Add department objective
-                  </button>
-                ) : null}
-              </div>
+              {companyOpen ? (
+                <div>
+                  {objectives.map((objective) => {
+                    const teamKey = `team:${objective.id}`;
+                    const teamOpen = !collapsed.includes(teamKey);
+                    const progress = objectiveProgress(objective);
+                    const editable = canEditDepartment(role, objective.departmentId);
+                    const krs = objective.keyResults.filter(
+                      (kr) =>
+                        !filtering ||
+                        kr.actions.some((action) => matches(action, filter, needle)) ||
+                        kr.title.toLowerCase().includes(needle),
+                    );
+                    return (
+                      <div key={objective.id}>
+                        <div className="flex items-center border-t border-rule/40">
+                          <button
+                            type="button"
+                            aria-expanded={teamOpen}
+                            onClick={() => toggle(teamKey)}
+                            className="flex min-w-0 flex-1 items-center gap-2 px-4 py-2.5 text-left"
+                          >
+                            <span className="shrink-0 text-muted">
+                              {teamOpen ? <ChevronDown size={17} /> : <ChevronRight size={17} />}
+                            </span>
+                            <span className="min-w-0 flex-1">
+                              <span className="block font-mono text-[9.5px] uppercase tracking-[0.04em] text-muted">
+                                department objective
+                              </span>
+                              <span className="mt-0.5 block truncate text-[19px] font-semibold leading-tight tracking-[-0.02em]">
+                                {objective.title || "Untitled objective"}
+                              </span>
+                            </span>
+                            <span className="shrink-0 font-mono text-[11px] text-muted">
+                              {Math.round(progress)}%
+                            </span>
+                          </button>
+                          {editable ? (
+                            <Kebab
+                              id={`obj:${objective.id}`}
+                              menu={menu}
+                              setMenu={setMenu}
+                              label={`Actions for ${objective.title || "untitled objective"}`}
+                              actions={[
+                                {
+                                  label: "Add key result",
+                                  hint: "A measurable outcome",
+                                  run: () => addKeyResult(objective.id),
+                                },
+                                {
+                                  label: "Edit department objective",
+                                  hint: "Title, department and company",
+                                  run: () => setObjectiveEditor(objective.id),
+                                },
+                              ]}
+                            />
+                          ) : null}
+                        </div>
+
+                        {teamOpen
+                          ? krs.map((kr) => {
+                              const krKey = `kr:${kr.id}`;
+                              const krOpen = !collapsed.includes(krKey);
+                              const counts = krCounts(kr);
+                              const actions = kr.actions.filter(
+                                (action) => !filtering || matches(action, filter, needle),
+                              );
+                              if (!filtering && kr.actions.length === 0) {
+                                // keep empty key results visible
+                              }
+                              return (
+                                <div key={kr.id}>
+                                  <div className="flex items-center border-t border-rule/60">
+                                    <button
+                                      type="button"
+                                      aria-expanded={krOpen}
+                                      onClick={() => toggle(krKey)}
+                                      className="flex min-w-0 flex-1 items-center gap-2 px-4 py-2 text-left"
+                                    >
+                                      <span className="shrink-0 text-muted">
+                                        {krOpen ? (
+                                          <ChevronDown size={15} />
+                                        ) : (
+                                          <ChevronRight size={15} />
+                                        )}
+                                      </span>
+                                      <span className="min-w-0 flex-1">
+                                        <span className="block font-mono text-[9.5px] uppercase tracking-[0.04em] text-muted">
+                                          key result
+                                        </span>
+                                        <span className="mt-0.5 block truncate text-[14.5px] font-semibold leading-snug">
+                                          {kr.title || "Untitled key result"}
+                                        </span>
+                                      </span>
+                                      <span className="shrink-0 font-mono text-[10.5px] text-muted">
+                                        {counts.done}/{counts.total}
+                                      </span>
+                                    </button>
+                                    {editable ? (
+                                      <Kebab
+                                        id={`kr:${kr.id}`}
+                                        menu={menu}
+                                        setMenu={setMenu}
+                                        label={`Actions for ${kr.title || "untitled key result"}`}
+                                        actions={[
+                                          {
+                                            label: "Add key initiative",
+                                            hint: "Work that moves this key result",
+                                            run: () => addAction(objective.id, kr.id),
+                                          },
+                                          {
+                                            label: "Edit key result",
+                                            hint: "Title and due date",
+                                            run: () =>
+                                              setKrEditor({
+                                                objectiveId: objective.id,
+                                                krId: kr.id,
+                                              }),
+                                          },
+                                        ]}
+                                      />
+                                    ) : null}
+                                  </div>
+
+                                  {krOpen ? (
+                                    <>
+                                      {actions.map((action) => (
+                                        <div
+                                          key={action.id}
+                                          className="flex items-start gap-2.5 border-t border-rule/40 py-2.5 pl-10 pr-4"
+                                          style={
+                                            action.status === "done"
+                                              ? { backgroundColor: "#E6EBE0" }
+                                              : undefined
+                                          }
+                                        >
+                                          <button
+                                            type="button"
+                                            onClick={() => toggleAction(objective.id, action.id)}
+                                            aria-label={`Mark ${action.title} done`}
+                                            className={clsx(
+                                              "mt-[1px] flex size-[18px] shrink-0 items-center justify-center rounded-[2px] border",
+                                              action.status === "done"
+                                                ? "border-transparent bg-[#5B7355] text-sheet"
+                                                : "border-ink/25 bg-sheet",
+                                            )}
+                                          >
+                                            {action.status === "done" ? (
+                                              <Check size={12} strokeWidth={3} />
+                                            ) : null}
+                                          </button>
+                                          <button
+                                            type="button"
+                                            onClick={() =>
+                                              select({
+                                                type: "action",
+                                                id: action.id,
+                                                objectiveId: objective.id,
+                                              })
+                                            }
+                                            className="min-w-0 flex-1 text-left"
+                                          >
+                                            <span
+                                              className={clsx(
+                                                "block text-[14px] leading-snug",
+                                                action.status === "done" && "done-strike",
+                                              )}
+                                            >
+                                              {action.title || "Untitled initiative"}
+                                            </span>
+                                            <span className="mt-0.5 block font-mono text-[11px] text-muted">
+                                              Due {formatDayMonth(action.end)}
+                                            </span>
+                                          </button>
+                                          {editable ? (
+                                            <Kebab
+                                              id={`action:${action.id}`}
+                                              menu={menu}
+                                              setMenu={setMenu}
+                                              label={`Actions for ${action.title}`}
+                                              actions={[
+                                                {
+                                                  label: "Edit key initiative",
+                                                  hint: "Status, dates and notes",
+                                                  run: () =>
+                                                    select({
+                                                      type: "action",
+                                                      id: action.id,
+                                                      objectiveId: objective.id,
+                                                    }),
+                                                },
+                                              ]}
+                                            />
+                                          ) : null}
+                                        </div>
+                                      ))}
+                                      {actions.length === 0 ? (
+                                        <p className="border-t border-rule/40 py-2 pl-10 text-[12px] text-muted">
+                                          No key initiatives.
+                                        </p>
+                                      ) : null}
+                                    </>
+                                  ) : null}
+                                </div>
+                              );
+                            })
+                          : null}
+
+                        {teamOpen && canAdd ? (
+                          <button
+                            type="button"
+                            onClick={() => addKeyResult(objective.id)}
+                            className="flex w-full items-center gap-1.5 border-t border-dashed border-rule py-2 pl-10 text-[12px] text-muted hover:text-ink"
+                          >
+                            <Plus size={12} /> Add key result
+                          </button>
+                        ) : null}
+                      </div>
+                    );
+                  })}
+
+                  {canAdd ? (
+                    <button
+                      type="button"
+                      onClick={() => addObjective(company.id)}
+                      className="flex w-full items-center gap-1.5 border-t border-dashed border-rule px-4 py-2.5 text-[12px] text-muted hover:text-ink"
+                    >
+                      <Plus size={12} /> Add department objective
+                    </button>
+                  ) : null}
+                </div>
+              ) : null}
             </section>
           );
         })}
 
-        {companyEditor ? (
-          <CompanyDialog
-            key={companyEditor === "new" ? "new-company" : companyEditor.id}
-            initial={companyEditor}
-            onClose={() => setCompanyEditor(null)}
-          />
+        {isAdmin ? (
+          <button
+            type="button"
+            onClick={() => setCompanyEditor("new")}
+            className="mt-8 flex items-center gap-1.5 border-t border-rule py-3 text-[12.5px] text-muted hover:text-ink"
+          >
+            <Plus size={13} /> New company objective
+          </button>
         ) : null}
       </div>
+
+      {companyEditor ? (
+        <CompanyDialog
+          key={companyEditor === "new" ? "new-company" : companyEditor.id}
+          initial={companyEditor}
+          onClose={() => setCompanyEditor(null)}
+        />
+      ) : null}
+
+      {objectiveEditor ? (
+        <ObjectiveDialog
+          objectiveId={objectiveEditor}
+          onClose={() => setObjectiveEditor(null)}
+        />
+      ) : null}
+
+      {krEditor ? (
+        <KeyResultDialog
+          objectiveId={krEditor.objectiveId}
+          krId={krEditor.krId}
+          onClose={() => setKrEditor(null)}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+function matches(
+  action: { title: string; status: string },
+  filter: Filter,
+  needle: string,
+) {
+  if (filter === "open" && action.status === "done") return false;
+  if (filter === "done" && action.status !== "done") return false;
+  if (needle && !action.title.toLowerCase().includes(needle)) return false;
+  return true;
+}
+
+function Kebab({
+  id,
+  menu,
+  setMenu,
+  label,
+  actions,
+}: {
+  id: string;
+  menu: string | null;
+  setMenu: (value: string | null) => void;
+  label: string;
+  actions: { label: string; hint: string; run: () => void }[];
+}) {
+  const open = menu === id;
+  return (
+    <div className="relative shrink-0">
+      <button
+        type="button"
+        onClick={() => setMenu(open ? null : id)}
+        aria-label={label}
+        className="mr-2 p-1.5 text-muted hover:text-ink"
+      >
+        <EllipsisVertical size={15} />
+      </button>
+      {open ? (
+        <>
+          <div className="fixed inset-0 z-40" onClick={() => setMenu(null)} />
+          <div className="absolute right-2 top-full z-50 w-[236px] border border-rule bg-sheet py-1 shadow-[0_12px_40px_rgba(21,24,26,0.16)]">
+            {actions.map((action) => (
+              <button
+                key={action.label}
+                type="button"
+                onClick={() => {
+                  setMenu(null);
+                  action.run();
+                }}
+                className="flex w-full items-start gap-2.5 px-3 py-2 text-left hover:bg-paper"
+              >
+                <span>
+                  <span className="block text-[12.5px] font-medium">{action.label}</span>
+                  <span className="block text-[11px] text-muted">{action.hint}</span>
+                </span>
+              </button>
+            ))}
+          </div>
+        </>
+      ) : null}
     </div>
   );
 }
@@ -219,7 +633,7 @@ function CompanyDialog({
       open
       onClose={onClose}
       title={isNew ? "Add company objective" : "Edit company objective"}
-      description="The company-level outcome. Team objectives sit underneath it."
+      description="The company-level outcome. Department objectives sit underneath it."
     >
       <form onSubmit={save} className="space-y-4">
         <Field label="Title">
@@ -292,324 +706,202 @@ function CompanyDialog({
   );
 }
 
-function ObjectiveColumn({
-  objective,
-  docYear,
-  palette,
-  departmentName,
-  departments,
-  canAssign,
+function ObjectiveDialog({
+  objectiveId,
+  onClose,
 }: {
-  objective: Objective;
-  docYear: number;
-  palette: { label: string; base: string; soft: string; deep: string };
-  departmentName?: string;
-  departments: Department[];
-  canAssign: boolean;
+  objectiveId: string;
+  onClose: () => void;
 }) {
+  const doc = usePlan((state) => state.doc);
   const update = usePlan((state) => state.update);
-  const progress = objectiveProgress(objective);
+  const role = usePlan((state) => state.role);
+  const objective = doc.objectives.find((item) => item.id === objectiveId);
+  const [title, setTitle] = useState(objective?.title ?? "");
+  const [companyId, setCompanyId] = useState(objective?.companyId ?? "");
+  const [departmentId, setDepartmentId] = useState(objective?.departmentId ?? "");
 
-  return (
-    <section>
-      <div className="flex items-center gap-2 pt-3">
-        <span className="font-mono text-[9px] uppercase tracking-[0.02em] text-muted">
-          department objective{departmentName ? ` · ${departmentName}` : ""}
-        </span>
-        <span className="ml-auto" />
-        {canAssign ? (
-          <select
-            aria-label="Department"
-            value={objective.departmentId ?? ""}
-            onChange={(event) =>
-              update((draft) => {
-                const item = draft.objectives.find((o) => o.id === objective.id);
-                if (item) item.departmentId = event.target.value || undefined;
-              })
-            }
-            className="h-6 max-w-[160px] rounded-[1px] border-0 bg-transparent px-1 font-mono text-[10px] text-muted hover:bg-ink/5 focus:outline-none"
-          >
-            <option value="">Unassigned</option>
-            {departments.map((department) => (
-              <option key={department.id} value={department.id}>
-                {department.name}
-              </option>
-            ))}
-          </select>
-        ) : null}
-        <DangerButton
-          className="h-6 px-1"
-          label="Delete objective"
-          onConfirm={() =>
-            update((draft) => {
-              draft.objectives = draft.objectives.filter((o) => o.id !== objective.id);
-            })
-          }
-        >
-          <Trash2 size={12} />
-        </DangerButton>
-      </div>
+  if (!objective) return null;
 
-      <AutoTextarea
-        value={objective.title}
-        minRows={1}
-        placeholder="Name the outcome"
-        aria-label="Objective title"
-        onChange={(event) =>
-          update((draft) => {
-            const item = draft.objectives.find((o) => o.id === objective.id);
-            if (item) item.title = event.target.value;
-          })
-        }
-        className="mt-2 w-full border-0 bg-transparent p-0 text-[17px] font-semibold leading-[1.2] tracking-[-0.02em] placeholder:text-muted/40 focus:outline-none"
-      />
-
-      <div className="mt-3 flex items-center gap-2">
-        <Progress value={progress} color={palette.base} />
-        <span className="shrink-0 font-mono text-[9.5px] text-muted">{Math.round(progress)}%</span>
-      </div>
-
-      <div className="mt-5 space-y-5">
-        {objective.keyResults.map((kr) => (
-          <KeyResultBlock
-            key={kr.id}
-            kr={kr}
-            docYear={docYear}
-            palette={palette}
-          />
-        ))}
-      </div>
-
-      <button
-        type="button"
-        onClick={() =>
-          update((draft) => {
-            const item = draft.objectives.find((o) => o.id === objective.id);
-            if (!item) return;
-            const due =
-              item.quarter > 0
-                ? `${docYear}-${String(item.quarter * 3).padStart(2, "0")}-${item.quarter === 1 ? "31" : "30"}`
-                : `${docYear}-12-31`;
-            item.keyResults.push({
-              id: crypto.randomUUID(),
-              title: "",
-              due,
-              actions: [],
-            });
-          })
-        }
-        className="mt-4 flex w-full items-center justify-center gap-1.5 border border-dashed border-rule py-2 text-[11.5px] text-muted transition-colors hover:border-ink/30 hover:text-ink"
-      >
-        <Plus size={12} /> Add key result
-      </button>
-    </section>
-  );
-}
-
-function KeyResultBlock({
-  kr,
-  docYear,
-  palette,
-}: {
-  kr: KeyResult;
-  docYear: number;
-  palette: { label: string; base: string; soft: string; deep: string };
-}) {
-  const update = usePlan((state) => state.update);
-  const value = krProgress(kr);
-
-  const patchKr = (mutate: (item: KeyResult) => void) =>
+  const save = (event: React.FormEvent) => {
+    event.preventDefault();
     update((draft) => {
-      for (const obj of draft.objectives) {
-        const item = obj.keyResults.find((k) => k.id === kr.id);
-        if (item) mutate(item);
-      }
+      const item = draft.objectives.find((entry) => entry.id === objectiveId);
+      if (!item) return;
+      item.title = title.trim();
+      item.companyId = companyId || undefined;
+      item.departmentId = departmentId || undefined;
     });
+    onClose();
+  };
 
   return (
-    <div className="border-t border-rule pt-3">
-      <div className="flex items-start gap-1.5">
-        <AutoTextarea
-          value={kr.title}
-          minRows={1}
-          placeholder="Key result — number and date"
-          aria-label="Key result title"
-          onChange={(event) => patchKr((item) => (item.title = event.target.value))}
-          className="w-full border-0 bg-transparent p-0 text-[12.5px] font-medium leading-snug placeholder:text-muted/40 focus:outline-none"
-        />
-        <DangerButton
-          className="h-6 px-1"
-          label="Delete key result"
-          onConfirm={() =>
-            update((draft) => {
-              for (const obj of draft.objectives) {
-                obj.keyResults = obj.keyResults.filter((k) => k.id !== kr.id);
-              }
-            })
-          }
-        >
-          <Trash2 size={11} />
-        </DangerButton>
-      </div>
-
-      <div className="mt-2 flex items-end gap-2">
-        <div className="min-w-0 flex-1">
-          <span className="mb-0.5 block font-mono text-[8.5px] text-muted">
-            {kr.actions.length === 0
-              ? "no key initiatives yet"
-              : `${kr.actions.filter((action) => action.status === "done").length} of ${kr.actions.length} key initiatives done`}
-          </span>
-          <div className="flex h-7 items-center gap-2">
-            <Progress value={value} color={palette.base} />
-            <span className="shrink-0 font-mono text-[9px] text-muted">{Math.round(value)}%</span>
-            {value === 100 && kr.actions.length > 0 ? (
-              <span className="shrink-0 text-[9px] font-medium text-[#5B7355]">complete</span>
-            ) : null}
-          </div>
-        </div>
-        <label className="block w-[116px] shrink-0">
-          <span className="mb-0.5 block font-mono text-[8.5px] text-muted">due</span>
+    <Dialog
+      open
+      onClose={onClose}
+      title="Department objective"
+      description="The outcome a department commits to for the year."
+    >
+      <form onSubmit={save} className="space-y-4">
+        <Field label="Title">
           <input
-            type="date"
-            value={kr.due}
-            onChange={(event) => patchKr((item) => (item.due = event.target.value))}
-            className="h-7 w-full rounded-[2px] border border-rule bg-sheet px-1 font-mono text-[10px] text-ink focus:border-ink/40 focus:outline-none"
+            autoFocus
+            value={title}
+            onChange={(event) => setTitle(event.target.value)}
+            placeholder="Launch three new ranges"
+            className={inputClass}
           />
-        </label>
-      </div>
+        </Field>
 
-      <div className="mt-2">
-        {kr.actions.map((action) => (
-          <div
-            key={action.id}
-            className="group flex items-start gap-1.5 border-b border-rule/40 py-1.5"
-          >
-            <button
-              type="button"
-              aria-label={action.status === "done" ? "Mark not done" : "Mark done"}
-              onClick={() =>
-                patchKr((item) => {
-                  const target = item.actions.find((a) => a.id === action.id);
-                  if (target) target.status = target.status === "done" ? "planned" : "done";
-                })
-              }
-              className="mt-[2px] flex size-[11px] shrink-0 items-center justify-center rounded-[1px] border"
-              style={{
-                borderColor:
-                  action.status === "done" ? "#15181A" : "rgba(21,24,26,0.2)",
-                backgroundColor: action.status === "done" ? "#15181A" : "#FCFCF9",
-              }}
-            >
-              {action.status === "done" ? (
-                <span className="text-[8px] leading-none text-sheet">✓</span>
-              ) : null}
-            </button>
-
-            <div className="min-w-0 flex-1">
-              <AutoTextarea
-                value={action.title}
-                minRows={1}
-                aria-label="Key initiative title"
-                onChange={(event) =>
-                  patchKr((item) => {
-                    const target = item.actions.find((a) => a.id === action.id);
-                    if (target) target.title = event.target.value;
-                  })
-                }
-                className="w-full border-0 bg-transparent p-0 text-[11.5px] leading-snug focus:outline-none"
-              />
-              <div className="mt-0.5 flex items-center gap-1">
-                <input
-                  type="date"
-                  value={action.start}
-                  aria-label="Key initiative start"
-                  onChange={(event) =>
-                    patchKr((item) => {
-                      const target = item.actions.find((a) => a.id === action.id);
-                      if (target) {
-                        target.start = event.target.value;
-                        if (target.end < target.start) target.end = target.start;
-                      }
-                    })
-                  }
-                  className="h-5 w-[92px] border-0 bg-transparent p-0 font-mono text-[9px] text-muted focus:outline-none"
-                />
-                <span className="font-mono text-[9px] text-muted/50">→</span>
-                <input
-                  type="date"
-                  value={action.end}
-                  aria-label="Key initiative end"
-                  onChange={(event) =>
-                    patchKr((item) => {
-                      const target = item.actions.find((a) => a.id === action.id);
-                      if (target) {
-                        target.end = event.target.value;
-                        if (target.end < target.start) target.start = target.end;
-                      }
-                    })
-                  }
-                  className="h-5 w-[92px] border-0 bg-transparent p-0 font-mono text-[9px] text-muted focus:outline-none"
-                />
-              </div>
-            </div>
-
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="Company objective">
             <select
-              value={action.status}
-              aria-label="Key initiative status"
-              onChange={(event) =>
-                patchKr((item) => {
-                  const target = item.actions.find((a) => a.id === action.id);
-                  if (target) target.status = event.target.value as Status;
-                })
-              }
-              className="mt-[1px] h-5 shrink-0 rounded-[1px] border-0 bg-transparent px-0 font-mono text-[8.5px] focus:outline-none"
-              style={{ color: STATUS[action.status].color }}
+              value={companyId}
+              onChange={(event) => setCompanyId(event.target.value)}
+              className={inputClass}
             >
-              {STATUS_ORDER.map((status) => (
-                <option key={status} value={status}>
-                  {STATUS[status].label}
+              <option value="">Unassigned</option>
+              {(doc.companyObjectives ?? []).map((company) => (
+                <option key={company.id} value={company.id}>
+                  {company.title}
                 </option>
               ))}
             </select>
+          </Field>
 
-            <button
-              type="button"
-              aria-label="Remove key initiative"
-              onClick={() =>
-                patchKr((item) => {
-                  item.actions = item.actions.filter((a) => a.id !== action.id);
-                })
-              }
-              className="mt-[2px] text-muted/50 opacity-0 transition-opacity hover:text-accent group-hover:opacity-100"
-            >
-              <Trash2 size={10} />
-            </button>
-          </div>
-        ))}
+          {role?.kind === "admin" ? (
+            <Field label="Department">
+              <select
+                value={departmentId}
+                onChange={(event) => setDepartmentId(event.target.value)}
+                className={inputClass}
+              >
+                <option value="">Unassigned</option>
+                {(doc.departments ?? []).map((department: Department) => (
+                  <option key={department.id} value={department.id}>
+                    {department.name}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          ) : null}
+        </div>
 
-        <button
-          type="button"
-          onClick={() => {
-            const start = nextDate(docYear);
-            const id = crypto.randomUUID();
-            patchKr((item) => {
-              item.actions.push({
-                id,
-                title: "",
-                start,
-                end: addDays(start, 4),
-                status: "planned",
-              });
+        <div className="flex justify-end gap-2 border-t border-rule pt-3.5">
+          <Button type="button" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button type="submit" variant="primary" disabled={!title.trim()}>
+            Save
+          </Button>
+        </div>
+      </form>
+
+      <div className="mt-4 border-t border-rule pt-3">
+        <p className="text-[11.5px] leading-relaxed text-muted">
+          Deleting this objective also removes its {objective.keyResults.length} key{" "}
+          {objective.keyResults.length === 1 ? "result" : "results"}.
+        </p>
+        <DangerButton
+          className="mt-2"
+          onConfirm={() => {
+            update((draft) => {
+              draft.objectives = draft.objectives.filter((entry) => entry.id !== objectiveId);
             });
-            const collapsedNow = usePlan.getState().collapsed;
-            const key = `kr:${kr.id}`;
-            if (collapsedNow.includes(key)) usePlan.getState().toggleCollapse(key);
+            onClose();
           }}
-          className="mt-2 inline-flex items-center gap-1 text-[10.5px] text-muted hover:text-ink"
         >
-          <Plus size={11} /> Add key initiative
-        </button>
+          Delete objective
+        </DangerButton>
       </div>
-    </div>
+    </Dialog>
   );
 }
+
+function KeyResultDialog({
+  objectiveId,
+  krId,
+  onClose,
+}: {
+  objectiveId: string;
+  krId: string;
+  onClose: () => void;
+}) {
+  const doc = usePlan((state) => state.doc);
+  const update = usePlan((state) => state.update);
+  const objective = doc.objectives.find((item) => item.id === objectiveId);
+  const kr = objective?.keyResults.find((item) => item.id === krId) as KeyResult | undefined;
+  const [title, setTitle] = useState(kr?.title ?? "");
+  const [due, setDue] = useState(kr?.due ?? `${doc.year}-12-31`);
+
+  if (!kr) return null;
+
+  const save = (event: React.FormEvent) => {
+    event.preventDefault();
+    update((draft) => {
+      const item = draft.objectives
+        .find((entry) => entry.id === objectiveId)
+        ?.keyResults.find((entry) => entry.id === krId);
+      if (!item) return;
+      item.title = title.trim();
+      item.due = due;
+    });
+    onClose();
+  };
+
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      title="Key result"
+      description="What proves the department objective, and by when."
+    >
+      <form onSubmit={save} className="space-y-4">
+        <Field label="Title">
+          <input
+            autoFocus
+            value={title}
+            onChange={(event) => setTitle(event.target.value)}
+            placeholder="12 of 15 first-round samples approved"
+            className={inputClass}
+          />
+        </Field>
+        <Field label="Due">
+          <input
+            type="date"
+            value={due}
+            onChange={(event) => setDue(event.target.value)}
+            className={inputClass}
+          />
+        </Field>
+        <div className="flex justify-end gap-2 border-t border-rule pt-3.5">
+          <Button type="button" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button type="submit" variant="primary" disabled={!title.trim()}>
+            Save
+          </Button>
+        </div>
+      </form>
+      <div className="mt-4 border-t border-rule pt-3">
+        <p className="text-[11.5px] leading-relaxed text-muted">
+          Deleting this also removes its {kr.actions.length} key{" "}
+          {kr.actions.length === 1 ? "initiative" : "initiatives"}.
+        </p>
+        <DangerButton
+          className="mt-2"
+          onConfirm={() => {
+            update((draft) => {
+              const item = draft.objectives.find((entry) => entry.id === objectiveId);
+              if (item) item.keyResults = item.keyResults.filter((entry) => entry.id !== krId);
+            });
+            onClose();
+          }}
+        >
+          Delete key result
+        </DangerButton>
+      </div>
+    </Dialog>
+  );
+}
+
