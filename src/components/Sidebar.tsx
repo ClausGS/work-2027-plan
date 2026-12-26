@@ -15,8 +15,8 @@ import {
 } from "lucide-react";
 import clsx from "clsx";
 import { usePlan } from "@/lib/store";
-import { COMPANY_COLORS, OBJECTIVE_COLORS, STATUS } from "@/lib/colors";
-import { getCompanyGroups } from "@/lib/companies";
+import { COMPANY_COLORS, STATUS } from "@/lib/colors";
+import { getCompanyGroups, objectivePalette } from "@/lib/companies";
 import { actionBounds, krCounts, krProgress, objectiveProgress } from "@/lib/rows";
 import { formatRange, formatShort } from "@/lib/date";
 import type { Selection } from "@/lib/types";
@@ -156,7 +156,7 @@ export function Sidebar({
           title: objective.title,
           date: bounds?.start ?? `${doc.year}-01-01`,
           selection: { type: "action", id: objective.keyResults[0]?.actions[0]?.id ?? "" },
-          color: OBJECTIVE_COLORS[objective.color].base,
+          color: objectivePalette(doc, objective).base,
         });
       }
       for (const kr of objective.keyResults) {
@@ -167,7 +167,7 @@ export function Sidebar({
               title: action.title,
               date: formatRange(action.start, action.end),
               selection: { type: "action", id: action.id, objectiveId: objective.id },
-              color: OBJECTIVE_COLORS[objective.color].base,
+              color: objectivePalette(doc, objective).base,
             });
           }
         }
@@ -342,15 +342,11 @@ export function Sidebar({
                     objectives.map((objective) => {
                 const objectiveKey = `obj:${objective.id}`;
                 const objCollapsed = collapsedSet.has(objectiveKey);
-                const palette = OBJECTIVE_COLORS[objective.color];
                 const progress = objectiveProgress(objective);
                 const bounds = actionBounds(objective.keyResults.flatMap((kr) => kr.actions));
                 return (
                   <div key={objective.id} className="mt-1">
-                    <div
-                      className="group flex items-start gap-1.5 px-2 py-1.5"
-                      style={{ borderLeft: `3px solid ${palette.base}` }}
-                    >
+                    <div className="group flex items-start gap-1.5 px-2 py-1.5">
                       <button
                         type="button"
                         onClick={() => toggleCollapse(objectiveKey)}
@@ -371,7 +367,11 @@ export function Sidebar({
                           {objective.title || "Untitled objective"}
                         </span>
                         <span className="mt-1 flex items-center gap-2">
-                          <Progress value={progress} color={palette.base} className="max-w-[112px]" />
+                          <Progress
+                            value={progress}
+                            color={companyPalette.base}
+                            className="max-w-[112px]"
+                          />
                           <span className="font-mono text-[9.5px] text-muted">
                             {Math.round(progress)}%
                           </span>

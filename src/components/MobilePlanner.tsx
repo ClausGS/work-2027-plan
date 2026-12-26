@@ -28,7 +28,7 @@ import {
   OBJECTIVE_COLORS,
   STATUS,
 } from "@/lib/colors";
-import { getCompanyGroups } from "@/lib/companies";
+import { getCompanyGroups, objectivePalette } from "@/lib/companies";
 import { krCounts, krProgress, objectiveProgress } from "@/lib/rows";
 import {
   addDays,
@@ -121,6 +121,7 @@ function ActionRow({
   onOpen,
   onToggle,
   onMenu,
+  color = "#53666E",
 }: {
   entry: Entry;
   today: string;
@@ -128,12 +129,12 @@ function ActionRow({
   onOpen: () => void;
   onToggle: () => void;
   onMenu?: () => void;
+  color?: string;
 }) {
   const { action, objective, kr } = entry;
   const done = action.status === "done";
   const blocked = action.status === "blocked";
   const overdue = !done && dayDiff(today, action.end) > 0;
-  const color = objective ? OBJECTIVE_COLORS[objective.color].base : "#53666E";
 
   return (
     <div
@@ -340,6 +341,7 @@ function NowView({
               key={entry.action.id}
               entry={entry}
               today={today}
+              color={objectivePalette(doc, entry.objective).base}
               onOpen={() => openAction(entry)}
               onToggle={() => toggleAction(entry)}
             />
@@ -354,6 +356,7 @@ function NowView({
               key={entry.action.id}
               entry={entry}
               today={today}
+              color={objectivePalette(doc, entry.objective).base}
               onOpen={() => openAction(entry)}
               onToggle={() => toggleAction(entry)}
             />
@@ -464,6 +467,7 @@ function PlanView({
         entry={entry}
         today={today}
         grouped={mode === "objective"}
+        color={objectivePalette(doc, entry.objective).base}
         onOpen={() => openAction(entry)}
         onToggle={() => toggleAction(entry)}
       />
@@ -664,14 +668,13 @@ function PlanView({
 
                 {companyExpanded
                   ? objectives.map(({ objective, actions }) => {
-                      const palette = OBJECTIVE_COLORS[objective.color];
                       const progress = objectiveProgress(objective);
                       return (
                         <div key={objective.id} className="mt-4">
                           {groupHeader(
                             objective.id,
                             objective.title || "Untitled objective",
-                            palette.base,
+                            companyPalette.base,
                             progress,
                           )}
                           {!collapsed.includes(objective.id) &&
@@ -1004,7 +1007,6 @@ function TreeView({
               {companyExpanded
                 ? teams.map(({ objective, krs }) => {
                     const teamKey = `team:${objective.id}`;
-                    const teamPalette = OBJECTIVE_COLORS[objective.color];
                     const teamExpanded = !collapsed.includes(teamKey);
                     const progress = objectiveProgress(objective);
                     return (
@@ -1014,8 +1016,7 @@ function TreeView({
                             type="button"
                             aria-expanded={teamExpanded}
                             onClick={() => toggleSection(teamKey)}
-                            className="flex min-w-0 flex-1 items-start gap-2 border-t-[3px] px-4 pt-3 pb-2 text-left"
-                            style={{ borderTopColor: teamPalette.base }}
+                            className="flex min-w-0 flex-1 items-start gap-2 px-4 pt-3 pb-2 text-left"
                           >
                             <span className="mt-1.5 shrink-0 text-muted">
                               {teamExpanded ? <ChevronDown size={17} /> : <ChevronRight size={17} />}
@@ -1032,7 +1033,7 @@ function TreeView({
                               <div className="mt-1.5 flex items-center gap-2">
                                 <Progress
                                   value={progress}
-                                  color={teamPalette.base}
+                                  color={companyPalette.base}
                                   className="max-w-[170px]"
                                 />
                                 <span className="font-mono text-[11px] text-muted">
@@ -1110,6 +1111,7 @@ function TreeView({
                                           entry={entry}
                                           today={today}
                                           grouped
+                                          color={companyPalette.base}
                                           onOpen={() => openAction(entry)}
                                           onToggle={() => toggleAction(entry)}
                                           onMenu={() =>
@@ -1348,15 +1350,13 @@ function OkrsView({
             </button>
 
             {objectives.map((objective) => {
-              const palette = OBJECTIVE_COLORS[objective.color];
               const progress = objectiveProgress(objective);
               return (
                 <div key={objective.id} className="mt-4">
                   <button
                     type="button"
                     onClick={() => onEditObjective(objective.id)}
-                    className="block w-full border-t-[3px] px-4 pt-3 text-left active:bg-paper/60"
-                    style={{ borderColor: palette.base }}
+                    className="block w-full px-4 pt-3 text-left active:bg-paper/60"
                   >
                     <div className="flex items-baseline justify-between gap-2">
                       <span className="font-mono text-[12.5px] text-muted">
@@ -1371,7 +1371,7 @@ function OkrsView({
                       {objective.title || "Untitled objective"}
                     </h2>
                     <div className="mt-2">
-                      <Progress value={progress} color={palette.base} />
+                      <Progress value={progress} color={companyPalette.base} />
                     </div>
                   </button>
 
@@ -1396,7 +1396,7 @@ function OkrsView({
                             </span>
                           </div>
                           <div className="mt-1.5 flex items-center gap-2">
-                            <Progress value={value} color={palette.base} />
+                            <Progress value={value} color={companyPalette.base} />
                           </div>
                           <p className="mt-1 font-mono text-[12.5px] text-muted">
                             {counts.done}/{counts.total} initiatives · due {formatShort(kr.due)}
@@ -1747,32 +1747,6 @@ function EditSheet({
               </select>
             </label>
 
-            <div className="mt-4">
-              <span className={fieldLabel}>Colour</span>
-              <div className="flex items-center gap-2.5">
-                {(Object.keys(OBJECTIVE_COLORS) as (keyof typeof OBJECTIVE_COLORS)[]).map(
-                  (color) => (
-                    <button
-                      key={color}
-                      type="button"
-                      aria-label={OBJECTIVE_COLORS[color].label}
-                      aria-pressed={objective.color === color}
-                      onClick={() =>
-                        patchObjective((item) => {
-                          item.color = color;
-                        })
-                      }
-                      className="size-8 rounded-[3px] border-2"
-                      style={{
-                        backgroundColor: OBJECTIVE_COLORS[color].base,
-                        borderColor:
-                          objective.color === color ? "#15181A" : "transparent",
-                      }}
-                    />
-                  ),
-                )}
-              </div>
-            </div>
           </>
         ) : (
           <>

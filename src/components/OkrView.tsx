@@ -7,7 +7,6 @@ import {
   COMPANY_COLORS,
   COMPANY_COLOR_ORDER,
   COLOR_ORDER,
-  OBJECTIVE_COLORS,
   STATUS,
   STATUS_ORDER,
 } from "@/lib/colors";
@@ -15,7 +14,6 @@ import { getCompanyGroups } from "@/lib/companies";
 import { krProgress, objectiveProgress } from "@/lib/rows";
 import { addDays, todayIso } from "@/lib/date";
 import type {
-  ColorKey,
   CompanyColor,
   CompanyObjective,
   KeyResult,
@@ -120,7 +118,12 @@ export function OkrView() {
 
               <div className="mt-5 grid grid-cols-1 gap-y-10 min-[1120px]:grid-cols-2 min-[1500px]:grid-cols-4 min-[1120px]:gap-x-8">
                 {objectives.map((objective) => (
-                  <ObjectiveColumn key={objective.id} objective={objective} docYear={doc.year} />
+                  <ObjectiveColumn
+                    key={objective.id}
+                    objective={objective}
+                    docYear={doc.year}
+                    palette={palette}
+                  />
                 ))}
                 {editable ? (
                   <button
@@ -263,36 +266,21 @@ function CompanyDialog({
   );
 }
 
-function ObjectiveColumn({ objective, docYear }: { objective: Objective; docYear: number }) {
+function ObjectiveColumn({
+  objective,
+  docYear,
+  palette,
+}: {
+  objective: Objective;
+  docYear: number;
+  palette: { label: string; base: string; soft: string; deep: string };
+}) {
   const update = usePlan((state) => state.update);
-  const palette = OBJECTIVE_COLORS[objective.color];
   const progress = objectiveProgress(objective);
 
   return (
-    <section style={{ borderTop: `3px solid ${palette.base}` }}>
+    <section>
       <div className="flex items-center gap-2 pt-3">
-        <div className="flex items-center gap-1" aria-label="Objective colour">
-          {COLOR_ORDER.map((color: ColorKey) => (
-            <button
-              key={color}
-              type="button"
-              aria-label={OBJECTIVE_COLORS[color].label}
-              aria-pressed={objective.color === color}
-              onClick={() =>
-                update((draft) => {
-                  const item = draft.objectives.find((o) => o.id === objective.id);
-                  if (item) item.color = color;
-                })
-              }
-              className="size-[11px] rounded-[1px] border transition-transform hover:scale-110"
-              style={{
-                backgroundColor: OBJECTIVE_COLORS[color].base,
-                borderColor:
-                  objective.color === color ? "#15181A" : "rgba(21,24,26,0.12)",
-              }}
-            />
-          ))}
-        </div>
         <span className="ml-auto" />
         <select
           aria-label="Lead quarter"
@@ -345,7 +333,12 @@ function ObjectiveColumn({ objective, docYear }: { objective: Objective; docYear
 
       <div className="mt-5 space-y-5">
         {objective.keyResults.map((kr) => (
-          <KeyResultBlock key={kr.id} objective={objective} kr={kr} docYear={docYear} />
+          <KeyResultBlock
+            key={kr.id}
+            kr={kr}
+            docYear={docYear}
+            palette={palette}
+          />
         ))}
       </div>
 
@@ -376,16 +369,15 @@ function ObjectiveColumn({ objective, docYear }: { objective: Objective; docYear
 }
 
 function KeyResultBlock({
-  objective,
   kr,
   docYear,
+  palette,
 }: {
-  objective: Objective;
   kr: KeyResult;
   docYear: number;
+  palette: { label: string; base: string; soft: string; deep: string };
 }) {
   const update = usePlan((state) => state.update);
-  const palette = OBJECTIVE_COLORS[objective.color];
   const value = krProgress(kr);
 
   const patchKr = (mutate: (item: KeyResult) => void) =>

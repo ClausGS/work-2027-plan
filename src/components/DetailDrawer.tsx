@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import { CalendarDays, Check, ExternalLink, Plus, X } from "lucide-react";
 import clsx from "clsx";
 import { usePlan } from "@/lib/store";
-import { OBJECTIVE_COLORS, STATUS, STATUS_ORDER } from "@/lib/colors";
+import { STATUS, STATUS_ORDER } from "@/lib/colors";
+import { objectivePalette } from "@/lib/companies";
 import type { Action, FixedKind, KeyResult, Objective, PlanDoc } from "@/lib/types";
 import { Button, DangerButton, Field, inputClass } from "./ui";
 
@@ -69,14 +70,12 @@ export function DetailDrawer() {
 
   if (!action && !milestone && !fixed) return null;
 
-  const palette = objective
-    ? OBJECTIVE_COLORS[objective.color]
-    : { base: "#53666E", soft: "#E2E8EA", deep: "#314147" };
+  const palette = objectivePalette(doc, objective);
 
   const kindLabel = action
     ? objective
       ? "Key Initiative · objective"
-      : "Key Initiative · business as usual"
+      : "Key Initiative"
     : milestone
       ? "Milestone"
       : "Fixed date";

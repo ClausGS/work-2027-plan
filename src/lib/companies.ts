@@ -1,3 +1,4 @@
+import { COMPANY_COLORS } from "./colors";
 import type { CompanyObjective, Objective, PlanDoc } from "./types";
 
 export const UNASSIGNED_COMPANY: CompanyObjective = {
@@ -9,6 +10,20 @@ export const UNASSIGNED_COMPANY: CompanyObjective = {
 export interface CompanyGroup {
   company: CompanyObjective;
   objectives: Objective[];
+}
+
+/**
+ * Colour is owned by the company objective. Everything below it inherits the
+ * company palette, so a team objective can never set or change a colour.
+ */
+export function objectivePalette(
+  doc: PlanDoc,
+  objective?: Objective,
+): { label: string; base: string; soft: string; deep: string } {
+  const company = (doc.companyObjectives ?? []).find(
+    (item) => item.id === objective?.companyId,
+  );
+  return COMPANY_COLORS[company?.color ?? "graphite"];
 }
 
 export function getCompanyGroups(doc: PlanDoc): CompanyGroup[] {

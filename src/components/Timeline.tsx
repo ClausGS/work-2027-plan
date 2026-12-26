@@ -12,7 +12,8 @@ import {
 } from "lucide-react";
 import clsx from "clsx";
 import { usePlan } from "@/lib/store";
-import { COMPANY_COLORS, OBJECTIVE_COLORS } from "@/lib/colors";
+import { COMPANY_COLORS } from "@/lib/colors";
+import { objectivePalette } from "@/lib/companies";
 import { buildRows, krCounts, krProgress, objectiveBounds, objectiveProgress } from "@/lib/rows";
 import {
   clamp,
@@ -826,7 +827,7 @@ export function Timeline() {
               }
 
               if (row.kind === "objective") {
-                const palette = OBJECTIVE_COLORS[row.objective.color];
+                const palette = objectivePalette(doc, row.objective);
                 const bounds = objectiveBounds(row.objective);
                 const bandWidth = bounds ? daysInclusive(bounds.start, bounds.end) * px : 0;
                 const progress = objectiveProgress(row.objective);
@@ -905,7 +906,7 @@ export function Timeline() {
               }
 
               if (row.kind === "kr") {
-                const palette = OBJECTIVE_COLORS[row.objective.color];
+                const palette = objectivePalette(doc, row.objective);
                 const value = krProgress(row.kr);
                 const dueDay = dayDiff(row.kr.due, yearStart);
                 return (
@@ -952,9 +953,7 @@ export function Timeline() {
               }
 
               if (row.kind === "action") {
-                const palette = row.objective
-                  ? OBJECTIVE_COLORS[row.objective.color]
-                  : { base: "#53666E", soft: "#E2E8EA", deep: "#314147" };
+                const palette = objectivePalette(doc, row.objective);
                 const tone = statusStyles(row.action.status, palette.base, palette.soft);
                 return (
                   <div
