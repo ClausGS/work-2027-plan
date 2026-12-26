@@ -1514,7 +1514,7 @@ export function MobilePlanner({ onAdd }: { onAdd: (kind: AddKind) => void }) {
     [doc, activeDepartment],
   );
 
-  const [tab, setTab] = useState<Tab>("now");
+  const [tab, setTab] = useState<Tab>("tree");
   const [edit, setEdit] = useState<EditTarget | null>(null);
   const [manageDepartments, setManageDepartments] = useState(false);
   const mainRef = useRef<HTMLDivElement>(null);
