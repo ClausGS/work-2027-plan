@@ -1237,21 +1237,6 @@ function EditSheet({
         {target.type === "objective" ? (
           <>
             <label className="mt-5 block">
-              <span className={fieldLabel}>Title</span>
-              <AutoTextarea
-                autoFocus
-                minRows={1}
-                value={objective.title}
-                onChange={(event) =>
-                  patchObjective((item) => {
-                    item.title = event.target.value;
-                  })
-                }
-                className={field}
-              />
-            </label>
-
-            <label className="mt-4 block">
               <span className={fieldLabel}>Company objective</span>
               <select
                 value={objective.companyId ?? ""}
@@ -1269,6 +1254,21 @@ function EditSheet({
                   </option>
                 ))}
               </select>
+            </label>
+
+            <label className="mt-4 block">
+              <span className={fieldLabel}>Title</span>
+              <AutoTextarea
+                autoFocus
+                minRows={1}
+                value={objective.title}
+                onChange={(event) =>
+                  patchObjective((item) => {
+                    item.title = event.target.value;
+                  })
+                }
+                className={field}
+              />
             </label>
 
             {role?.kind === "admin" ? (

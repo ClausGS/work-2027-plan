@@ -6,12 +6,7 @@ import clsx from "clsx";
 import { PASS_KEY, usePlan } from "@/lib/store";
 import { canEditDepartment, getDepartments } from "@/lib/departments";
 import { COMPANY_COLORS, COMPANY_COLOR_ORDER } from "@/lib/colors";
-import type {
-  CompanyColor,
-  CompanyKeyResult,
-  CompanyObjective,
-  Department,
-} from "@/lib/types";
+import type { CompanyColor, CompanyObjective, Department } from "@/lib/types";
 import { Button, inputClass } from "./ui";
 
 function slugCode(name: string) {
@@ -184,15 +179,11 @@ function CompanyForm({
   const [color, setColor] = useState<CompanyColor>(
     existing?.color ?? COMPANY_COLOR_ORDER[0],
   );
-  const [keyResults, setKeyResults] = useState<CompanyKeyResult[]>(
-    existing?.keyResults ?? [],
-  );
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   const save = () => {
     const clean = title.trim();
     if (!clean) return;
-    const keptKeyResults = keyResults.filter((kr) => kr.title.trim());
     update((draft) => {
       draft.companyObjectives ??= [];
       if (existing) {
@@ -200,15 +191,9 @@ function CompanyForm({
         if (item) {
           item.title = clean;
           item.color = color;
-          item.keyResults = keptKeyResults;
         }
       } else {
-        draft.companyObjectives.push({
-          id: crypto.randomUUID(),
-          title: clean,
-          color,
-          keyResults: keptKeyResults,
-        });
+        draft.companyObjectives.push({ id: crypto.randomUUID(), title: clean, color });
       }
     });
     onClose();
@@ -282,57 +267,6 @@ function CompanyForm({
         </div>
       </div>
 
-      <div className="mt-3">
-        <span className="mb-1.5 block font-mono text-[10px] uppercase tracking-[0.04em] text-muted">
-          Key results
-        </span>
-        <div className="space-y-1.5">
-          {keyResults.map((kr, index) => (
-            <div key={kr.id} className="flex items-center gap-1.5">
-              <span className="w-4 shrink-0 font-mono text-[10px] text-muted">
-                {index + 1}
-              </span>
-              <input
-                value={kr.title}
-                onChange={(event) =>
-                  setKeyResults((items) =>
-                    items.map((item) =>
-                      item.id === kr.id
-                        ? { ...item, title: event.target.value }
-                        : item,
-                    ),
-                  )
-                }
-                placeholder="The measure and the number, e.g. Y/Y Index >103"
-                className={`${inputClass} h-9 text-[12.5px]`}
-              />
-              <button
-                type="button"
-                aria-label="Remove key result"
-                onClick={() =>
-                  setKeyResults((items) => items.filter((item) => item.id !== kr.id))
-                }
-                className="shrink-0 p-1 text-muted hover:text-accent"
-              >
-                <X size={14} />
-              </button>
-            </div>
-          ))}
-        </div>
-        <button
-          type="button"
-          onClick={() =>
-            setKeyResults((items) => [
-              ...items,
-              { id: crypto.randomUUID(), title: "" },
-            ])
-          }
-          className="mt-1.5 flex items-center gap-1 text-[11.5px] text-muted hover:text-ink"
-        >
-          <Plus size={12} /> Add key result
-        </button>
-      </div>
-
       <div className="mt-4 flex flex-wrap gap-2">
         <Button type="button" variant="primary" onClick={save} disabled={!title.trim()}>
           Save
@@ -362,6 +296,7 @@ export function DepartmentsPage({ onClose }: { onClose?: () => void }) {
   const departments = usePlan((state) => getDepartments(state.doc));
   const objectives = usePlan((state) => state.doc.objectives);
   const companies = usePlan((state) => state.doc.companyObjectives ?? []);
+  const update = usePlan((state) => state.update);
   const [editing, setEditing] = useState<Department | "new" | null>(null);
   const [companyEditing, setCompanyEditing] = useState<CompanyObjective | "new" | null>(
     null,
@@ -466,29 +401,100 @@ export function DepartmentsPage({ onClose }: { onClose?: () => void }) {
                           (objective) => objective.companyId === company.id,
                         ).length;
                         const palette = COMPANY_COLORS[company.color];
+                        const keyResults = company.keyResults ?? [];
                         return (
-                          <button
-                            key={company.id}
-                            type="button"
-                            onClick={() => setCompanyEditing(company)}
-                            className="flex w-full items-center gap-3 py-3 text-left"
-                          >
-                            <span
-                              className="size-3 shrink-0 rounded-[2px]"
-                              style={{ backgroundColor: palette.base }}
-                            />
-                            <span className="min-w-0 flex-1 truncate text-[14px] font-medium">
-                              {company.title}
-                            </span>
-                            <span className="shrink-0 font-mono text-[11px] text-muted">
-                              {count} department{" "}
-                              {count === 1 ? "objective" : "objectives"}
-                            </span>
-                            <EllipsisVertical
-                              size={14}
-                              className="shrink-0 text-muted/60"
-                            />
-                          </button>
+                          <div key={company.id} className="py-3">
+                            <div className="flex items-center gap-3">
+                              <span
+                                className="size-3 shrink-0 rounded-[2px]"
+                                style={{ backgroundColor: palette.base }}
+                              />
+                              <button
+                                type="button"
+                                onClick={() => setCompanyEditing(company)}
+                                className="min-w-0 flex-1 truncate text-left text-[14px] font-medium hover:text-ink/70"
+                              >
+                                {company.title}
+                              </button>
+                              <span className="shrink-0 font-mono text-[11px] text-muted">
+                                {count} department{" "}
+                                {count === 1 ? "objective" : "objectives"}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => setCompanyEditing(company)}
+                                aria-label={`Edit ${company.title}`}
+                                className="shrink-0 p-1 text-muted/60 hover:text-ink"
+                              >
+                                <EllipsisVertical size={14} />
+                              </button>
+                            </div>
+
+                            <div className="mt-1.5 space-y-1 pl-6">
+                              {keyResults.map((kr, index) => (
+                                <div key={kr.id} className="flex items-center gap-1.5">
+                                  <span className="w-3 shrink-0 font-mono text-[10px] text-muted">
+                                    {index + 1}
+                                  </span>
+                                  <input
+                                    value={kr.title}
+                                    aria-label={`Key result ${index + 1}`}
+                                    placeholder="The measure and the number"
+                                    onChange={(event) =>
+                                      update((draft) => {
+                                        const item = (draft.companyObjectives ?? []).find(
+                                          (entry) => entry.id === company.id,
+                                        );
+                                        const target = item?.keyResults?.find(
+                                          (entry) => entry.id === kr.id,
+                                        );
+                                        if (target) target.title = event.target.value;
+                                      })
+                                    }
+                                    className="h-8 min-w-0 flex-1 border-b border-rule bg-transparent px-1 text-[12.5px] text-ink placeholder:text-muted/50 focus:border-ink/40 focus:outline-none"
+                                  />
+                                  <button
+                                    type="button"
+                                    aria-label="Remove key result"
+                                    onClick={() =>
+                                      update((draft) => {
+                                        const item = (draft.companyObjectives ?? []).find(
+                                          (entry) => entry.id === company.id,
+                                        );
+                                        if (item) {
+                                          item.keyResults = (item.keyResults ?? []).filter(
+                                            (entry) => entry.id !== kr.id,
+                                          );
+                                        }
+                                      })
+                                    }
+                                    className="shrink-0 p-1 text-muted/60 hover:text-accent"
+                                  >
+                                    <X size={13} />
+                                  </button>
+                                </div>
+                              ))}
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  update((draft) => {
+                                    const item = (draft.companyObjectives ?? []).find(
+                                      (entry) => entry.id === company.id,
+                                    );
+                                    if (!item) return;
+                                    item.keyResults ??= [];
+                                    item.keyResults.push({
+                                      id: crypto.randomUUID(),
+                                      title: "",
+                                    });
+                                  })
+                                }
+                                className="flex items-center gap-1 pt-0.5 text-[11.5px] text-muted hover:text-ink"
+                              >
+                                <Plus size={12} /> Add key result
+                              </button>
+                            </div>
+                          </div>
                         );
                       })
                     )}

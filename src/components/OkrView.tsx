@@ -764,16 +764,6 @@ function ObjectiveDialog({
       description="The outcome a department commits to for the year."
     >
       <form onSubmit={save} className="space-y-4">
-        <Field label="Title">
-          <input
-            autoFocus
-            value={title}
-            onChange={(event) => setTitle(event.target.value)}
-            placeholder="Launch three new ranges"
-            className={inputClass}
-          />
-        </Field>
-
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Company objective">
             <select
@@ -807,6 +797,16 @@ function ObjectiveDialog({
             </Field>
           ) : null}
         </div>
+
+        <Field label="Title">
+          <input
+            autoFocus
+            value={title}
+            onChange={(event) => setTitle(event.target.value)}
+            placeholder="Launch three new ranges"
+            className={inputClass}
+          />
+        </Field>
 
         <div className="flex justify-end gap-2 border-t border-rule pt-3.5">
           <Button type="button" onClick={onClose}>
