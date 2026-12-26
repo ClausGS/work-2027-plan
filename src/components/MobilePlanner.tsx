@@ -742,8 +742,9 @@ function TreeView({
   const needle = query.trim().toLowerCase();
   const filtering = filter !== "all" || Boolean(needle);
   const companies = doc.companyObjectives ?? [];
+  const treeEntries = entries.filter((entry) => entry.objective);
 
-  const visible = entries.filter((entry) => {
+  const visible = treeEntries.filter((entry) => {
     if (filter === "open" && entry.action.status === "done") return false;
     if (filter === "done" && entry.action.status !== "done") return false;
     if (!needle) return true;
@@ -781,7 +782,7 @@ function TreeView({
       <div className="px-4 pt-5">
         <h1 className="text-[36px] font-semibold leading-none tracking-[-0.035em]">Tree</h1>
         <p className="mt-2 font-mono text-[13px] text-muted">
-          {companies.length} company · {doc.objectives.length} team · {entries.length} key
+          {companies.length} company · {doc.objectives.length} team · {treeEntries.length} key
           initiatives
         </p>
       </div>
