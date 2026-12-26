@@ -18,11 +18,14 @@ export const COMPANY_COLORS: Record<
   CompanyColor,
   { label: string; base: string; soft: string; deep: string }
 > = {
-  navy: { label: "Navy", base: "#1F3A5F", soft: "#E4EAF2", deep: "#14263F" },
-  forest: { label: "Forest", base: "#33523A", soft: "#E5EBE4", deep: "#223828" },
-  oxblood: { label: "Oxblood", base: "#6E2F32", soft: "#F0E3E3", deep: "#4B1F21" },
-  umber: { label: "Umber", base: "#6B4A22", soft: "#F0E8DB", deep: "#4A3216" },
-  graphite: { label: "Graphite", base: "#3B3F45", soft: "#E7E8E9", deep: "#25282C" },
+  navy: { label: "Navy", base: "#13314F", soft: "#DEE6EF", deep: "#0A1D30" },
+  forest: { label: "Forest", base: "#2B4D30", soft: "#DFE8DE", deep: "#182E1B" },
+  oxblood: { label: "Oxblood", base: "#6B2529", soft: "#EFDDDD", deep: "#401316" },
+  umber: { label: "Umber", base: "#694414", soft: "#EEE2D0", deep: "#3F2909" },
+  graphite: { label: "Graphite", base: "#2E3237", soft: "#E4E5E6", deep: "#191C1F" },
+  indigo: { label: "Indigo", base: "#33326B", soft: "#E3E2F0", deep: "#1D1D45" },
+  teal: { label: "Teal", base: "#155050", soft: "#DAEAE8", deep: "#0A3131" },
+  aubergine: { label: "Aubergine", base: "#582647", soft: "#EBDDE5", deep: "#35132A" },
 };
 
 export const COMPANY_COLOR_ORDER: CompanyColor[] = [
@@ -30,6 +33,9 @@ export const COMPANY_COLOR_ORDER: CompanyColor[] = [
   "forest",
   "oxblood",
   "umber",
+  "indigo",
+  "teal",
+  "aubergine",
   "graphite",
 ];
 

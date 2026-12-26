@@ -8,7 +8,6 @@ import { Header, type AddKind } from "./Header";
 import { Sidebar } from "./Sidebar";
 import { Timeline } from "./Timeline";
 import { OkrView } from "./OkrView";
-import { CapacityView } from "./CapacityView";
 import { DepartmentsPage } from "./Departments";
 import { DetailDrawer } from "./DetailDrawer";
 import { AddDialog } from "./AddDialog";
@@ -216,7 +215,7 @@ export function PlannerApp() {
 
   return (
     <div className="flex h-full flex-col bg-paper">
-      <Header onAdd={setAddKind} onOpenSidebar={() => setSidebarOpen(true)} />
+      <Header onOpenSidebar={() => setSidebarOpen(true)} />
 
       {sync === "error" ? (
         <div className="flex items-center gap-2 border-b border-rule bg-paper px-4 py-1.5 text-[11px] text-muted">
@@ -271,7 +270,6 @@ export function PlannerApp() {
           {view === "departments" ? (
             <DepartmentsPage onClose={() => setView("okrs")} />
           ) : null}
-          {view === "capacity" ? <CapacityView /> : null}
         </main>
       </div>
 

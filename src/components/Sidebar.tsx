@@ -7,7 +7,6 @@ import {
   ChevronsDownUp,
   ChevronsUpDown,
   Diamond,
-  Flag,
   PanelLeftClose,
   Plus,
   Search,
@@ -136,10 +135,6 @@ export function Sidebar({
     [doc.objectives],
   );
   const anyTreeExpanded = treeKeys.some((key) => !collapsedSet.has(key));
-
-  const totalProjectHours = Math.round(
-    doc.settings.hoursPerWeek * doc.settings.weeksWorked * (1 - doc.settings.overheadPct / 100),
-  );
 
   function open(selectionValue: Selection, date: string) {
     select(selectionValue);
@@ -553,23 +548,7 @@ export function Sidebar({
         )}
       </div>
 
-      <button
-        type="button"
-        onClick={() => setView("capacity")}
-        className="border-t border-rule px-3 py-3 text-left transition-colors hover:bg-paper/70"
-      >
-        <span className="flex items-center gap-1.5 text-[10.5px] font-medium tracking-[0.02em] text-muted">
-          <Flag size={11} /> Capacity
-        </span>
-        <span className="mt-1 flex items-baseline justify-between">
-          <span className="font-mono text-[15px] tracking-[-0.02em]">
-            {totalProjectHours.toLocaleString()} h
-          </span>
-          <span className="font-mono text-[9.5px] text-muted">
-            {doc.settings.hoursPerWeek} h/wk · {doc.settings.overheadPct}% overhead
-          </span>
-        </span>
-      </button>
+
     </aside>
   );
 }

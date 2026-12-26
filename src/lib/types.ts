@@ -2,7 +2,15 @@ export type Status = "planned" | "active" | "done" | "blocked";
 
 export type ColorKey = "slate" | "moss" | "ochre" | "plum" | "steel";
 
-export type CompanyColor = "navy" | "forest" | "oxblood" | "umber" | "graphite";
+export type CompanyColor =
+  | "navy"
+  | "forest"
+  | "oxblood"
+  | "umber"
+  | "graphite"
+  | "indigo"
+  | "teal"
+  | "aubergine";
 
 export interface CompanyObjective {
   id: string;
@@ -98,7 +106,7 @@ export type Selection =
   | { type: "milestone"; id: string }
   | { type: "fixed"; id: string };
 
-export type View = "timeline" | "okrs" | "departments" | "capacity";
+export type View = "timeline" | "okrs" | "departments";
 
 export type ZoomPreset = "year" | "quarter" | "month" | "week" | "fit" | "in" | "out";
 

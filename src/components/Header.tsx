@@ -1,17 +1,15 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { Diamond, Flag, Loader2, Menu, Plus, Check } from "lucide-react";
+import { Loader2, Menu } from "lucide-react";
 import clsx from "clsx";
 import { usePlan } from "@/lib/store";
 import type { View } from "@/lib/types";
-import { Button, IconButton } from "./ui";
+import { IconButton } from "./ui";
 import { DepartmentSwitcher } from "./Departments";
 
 const VIEWS: { id: View; label: string }[] = [
   { id: "timeline", label: "Timeline" },
   { id: "okrs", label: "OKRs" },
-  { id: "capacity", label: "Capacity" },
 ];
 
 export type AddKind = "action" | "milestone" | "fixed";
@@ -54,29 +52,11 @@ function SyncBadge() {
   );
 }
 
-export function Header({ onAdd, onOpenSidebar }: { onAdd: (kind: AddKind) => void; onOpenSidebar: () => void }) {
+export function Header({ onOpenSidebar }: { onOpenSidebar: () => void }) {
   const view = usePlan((state) => state.view);
   const setView = usePlan((state) => state.setView);
   const role = usePlan((state) => state.role);
   const isAdmin = role?.kind === "admin";
-  const [menuOpen, setMenuOpen] = useState(false);
-  const menuRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!menuOpen) return;
-    const onClick = (event: MouseEvent) => {
-      if (!menuRef.current?.contains(event.target as Node)) setMenuOpen(false);
-    };
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setMenuOpen(false);
-    };
-    document.addEventListener("mousedown", onClick);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onClick);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [menuOpen]);
 
   return (
     <header className="flex h-14 shrink-0 items-center gap-2 border-b border-rule bg-sheet px-2.5 md:px-4">
@@ -119,58 +99,6 @@ export function Header({ onAdd, onOpenSidebar }: { onAdd: (kind: AddKind) => voi
 
       <div className="ml-auto flex items-center gap-2">
         <SyncBadge />
-
-        <div className="relative" ref={menuRef}>
-          <Button
-            variant="primary"
-            size="sm"
-            onClick={() => setMenuOpen((open) => !open)}
-            aria-expanded={menuOpen}
-            aria-haspopup="menu"
-            className="h-8"
-          >
-            <Plus size={14} />
-            Add
-          </Button>
-          {menuOpen ? (
-            <div
-              role="menu"
-              className="absolute right-0 top-full z-50 mt-2 w-[232px] rounded-[3px] border border-rule bg-sheet py-1 shadow-[0_12px_40px_rgba(21,24,26,0.16)]"
-            >
-              {(
-                [
-                  {
-                    kind: "action",
-                    label: "Key Initiative",
-                    hint: "Work that moves a key result",
-                    icon: Check,
-                  },
-                  { kind: "milestone", label: "Milestone", hint: "A date that matters", icon: Flag },
-                  { kind: "fixed", label: "Fixed date", hint: "Fairs, shutdowns, holidays", icon: Diamond },
-                ] as const
-              )
-                .filter((item) => isAdmin || item.kind === "action")
-                .map((item) => (
-                <button
-                  key={item.kind}
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    setMenuOpen(false);
-                    onAdd(item.kind);
-                  }}
-                  className="flex w-full items-start gap-2.5 px-3 py-2 text-left transition-colors hover:bg-paper"
-                >
-                  <item.icon size={14} className="mt-0.5 text-muted" />
-                  <span>
-                    <span className="block text-[12.5px] font-medium">{item.label}</span>
-                    <span className="block text-[11px] text-muted">{item.hint}</span>
-                  </span>
-                </button>
-              ))}
-            </div>
-          ) : null}
-        </div>
       </div>
     </header>
   );

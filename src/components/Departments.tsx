@@ -3,9 +3,10 @@
 import { useState } from "react";
 import { Check, EllipsisVertical, Lock, Plus, Trash2, X } from "lucide-react";
 import clsx from "clsx";
-import { usePlan } from "@/lib/store";
+import { PASS_KEY, usePlan } from "@/lib/store";
 import { canEditDepartment, getDepartments } from "@/lib/departments";
-import type { Department } from "@/lib/types";
+import { COMPANY_COLORS, COMPANY_COLOR_ORDER } from "@/lib/colors";
+import type { CompanyColor, CompanyObjective, Department } from "@/lib/types";
 import { Button, inputClass } from "./ui";
 
 function slugCode(name: string) {
@@ -165,10 +166,140 @@ function DepartmentForm({
   );
 }
 
+function CompanyForm({
+  company,
+  onClose,
+}: {
+  company: CompanyObjective | "new";
+  onClose: () => void;
+}) {
+  const update = usePlan((state) => state.update);
+  const existing = company === "new" ? null : company;
+  const [title, setTitle] = useState(existing?.title ?? "");
+  const [color, setColor] = useState<CompanyColor>(
+    existing?.color ?? COMPANY_COLOR_ORDER[0],
+  );
+  const [confirmDelete, setConfirmDelete] = useState(false);
+
+  const save = () => {
+    const clean = title.trim();
+    if (!clean) return;
+    update((draft) => {
+      draft.companyObjectives ??= [];
+      if (existing) {
+        const item = draft.companyObjectives.find((entry) => entry.id === existing.id);
+        if (item) {
+          item.title = clean;
+          item.color = color;
+        }
+      } else {
+        draft.companyObjectives.push({ id: crypto.randomUUID(), title: clean, color });
+      }
+    });
+    onClose();
+  };
+
+  const remove = () => {
+    if (!existing) return;
+    if (!confirmDelete) {
+      setConfirmDelete(true);
+      return;
+    }
+    update((draft) => {
+      draft.companyObjectives = (draft.companyObjectives ?? []).filter(
+        (entry) => entry.id !== existing.id,
+      );
+      for (const objective of draft.objectives) {
+        if (objective.companyId === existing.id) objective.companyId = undefined;
+      }
+    });
+    onClose();
+  };
+
+  return (
+    <div className="mt-3 border border-rule bg-sheet p-4">
+      <div className="flex items-center gap-2">
+        <h3 className="text-[14px] font-semibold">
+          {existing ? "Edit company objective" : "New company objective"}
+        </h3>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close"
+          className="ml-auto p-1 text-muted"
+        >
+          <X size={15} />
+        </button>
+      </div>
+
+      <label className="mt-3 block">
+        <span className="mb-1 block font-mono text-[10px] uppercase tracking-[0.04em] text-muted">
+          Title
+        </span>
+        <input
+          autoFocus
+          value={title}
+          onChange={(event) => setTitle(event.target.value)}
+          placeholder="Increase Customer Switching Costs"
+          className={`${inputClass} h-10`}
+        />
+      </label>
+
+      <div className="mt-3">
+        <span className="mb-1.5 block font-mono text-[10px] uppercase tracking-[0.04em] text-muted">
+          Colour band
+        </span>
+        <div className="flex flex-wrap items-center gap-2">
+          {COMPANY_COLOR_ORDER.map((key) => (
+            <button
+              key={key}
+              type="button"
+              aria-label={COMPANY_COLORS[key].label}
+              aria-pressed={color === key}
+              onClick={() => setColor(key)}
+              className="size-7 rounded-[3px] border-2"
+              style={{
+                backgroundColor: COMPANY_COLORS[key].base,
+                borderColor: color === key ? "#15181A" : "transparent",
+              }}
+            />
+          ))}
+        </div>
+      </div>
+
+      <div className="mt-4 flex flex-wrap gap-2">
+        <Button type="button" variant="primary" onClick={save} disabled={!title.trim()}>
+          Save
+        </Button>
+        <Button type="button" onClick={onClose}>
+          Cancel
+        </Button>
+        {existing ? (
+          <button
+            type="button"
+            onClick={remove}
+            className={clsx(
+              "ml-auto flex items-center gap-1.5 px-1 text-[12px]",
+              confirmDelete ? "text-accent" : "text-muted hover:text-ink",
+            )}
+          >
+            <Trash2 size={12} />
+            {confirmDelete ? "Tap again — objectives become unassigned" : "Delete"}
+          </button>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
 export function DepartmentsPage({ onClose }: { onClose?: () => void }) {
   const departments = usePlan((state) => getDepartments(state.doc));
   const objectives = usePlan((state) => state.doc.objectives);
+  const companies = usePlan((state) => state.doc.companyObjectives ?? []);
   const [editing, setEditing] = useState<Department | "new" | null>(null);
+  const [companyEditing, setCompanyEditing] = useState<CompanyObjective | "new" | null>(
+    null,
+  );
 
   return (
     <div className="h-full overflow-y-auto bg-paper">
@@ -243,6 +374,69 @@ export function DepartmentsPage({ onClose }: { onClose?: () => void }) {
             <Button type="button" onClick={() => setEditing("new")} className="mt-4">
               <Plus size={14} /> Add department
             </Button>
+
+            <div className="mt-10 border-t border-rule pt-6">
+              <h2 className="text-[16px] font-semibold">Company objectives</h2>
+              <p className="mt-1 max-w-[60ch] text-[12px] leading-relaxed text-muted">
+                The company-wide outcomes. Every department objective rolls up to one of
+                these, and only admins can change them.
+              </p>
+
+              {companyEditing ? (
+                <CompanyForm
+                  company={companyEditing}
+                  onClose={() => setCompanyEditing(null)}
+                />
+              ) : (
+                <>
+                  <div className="mt-3 divide-y divide-rule/70 border-y border-rule/70">
+                    {companies.length === 0 ? (
+                      <p className="py-3 text-[12.5px] text-muted">
+                        No company objectives yet.
+                      </p>
+                    ) : (
+                      companies.map((company) => {
+                        const count = objectives.filter(
+                          (objective) => objective.companyId === company.id,
+                        ).length;
+                        const palette = COMPANY_COLORS[company.color];
+                        return (
+                          <button
+                            key={company.id}
+                            type="button"
+                            onClick={() => setCompanyEditing(company)}
+                            className="flex w-full items-center gap-3 py-3 text-left"
+                          >
+                            <span
+                              className="size-3 shrink-0 rounded-[2px]"
+                              style={{ backgroundColor: palette.base }}
+                            />
+                            <span className="min-w-0 flex-1 truncate text-[14px] font-medium">
+                              {company.title}
+                            </span>
+                            <span className="shrink-0 font-mono text-[11px] text-muted">
+                              {count} department{" "}
+                              {count === 1 ? "objective" : "objectives"}
+                            </span>
+                            <EllipsisVertical
+                              size={14}
+                              className="shrink-0 text-muted/60"
+                            />
+                          </button>
+                        );
+                      })
+                    )}
+                  </div>
+                  <Button
+                    type="button"
+                    onClick={() => setCompanyEditing("new")}
+                    className="mt-4"
+                  >
+                    <Plus size={14} /> Add company objective
+                  </Button>
+                </>
+              )}
+            </div>
           </>
         )}
       </div>
@@ -293,14 +487,16 @@ export function DepartmentSwitcher({ onManage }: { onManage?: () => void }) {
             <p className="px-2 pb-1 pt-1 font-mono text-[10px] uppercase tracking-[0.04em] text-muted">
               View
             </p>
-            <button
-              type="button"
-              onClick={() => pick(null)}
-              className="flex w-full items-center gap-2 rounded-[2px] px-2 py-2 text-left hover:bg-paper"
-            >
-              <span className="flex-1 text-[14px]">All departments</span>
-              {active === null ? <Check size={14} /> : null}
-            </button>
+            {isAdmin ? (
+              <button
+                type="button"
+                onClick={() => pick(null)}
+                className="flex w-full items-center gap-2 rounded-[2px] px-2 py-2 text-left hover:bg-paper"
+              >
+                <span className="flex-1 text-[14px]">All departments</span>
+                {active === null ? <Check size={14} /> : null}
+              </button>
+            ) : null}
 
             {departments.map((department) => {
               const editable = canEditDepartment(role, department.id);
@@ -335,6 +531,17 @@ export function DepartmentSwitcher({ onManage }: { onManage?: () => void }) {
                 <Plus size={13} /> Manage departments
               </button>
             ) : null}
+
+            <button
+              type="button"
+              onClick={() => {
+                window.localStorage.removeItem(PASS_KEY);
+                window.location.reload();
+              }}
+              className="flex w-full items-center gap-2 border-t border-rule px-2 py-3 text-left text-[12.5px] text-muted hover:text-ink"
+            >
+              <Lock size={13} /> Lock this device
+            </button>
           </div>
         </div>
       ) : null}
