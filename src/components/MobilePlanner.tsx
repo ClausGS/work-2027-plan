@@ -10,7 +10,6 @@ import {
   ChevronsUpDown,
   Compass,
   Diamond,
-  Flag,
   ListChecks,
   ListTree,
   Pencil,
@@ -84,18 +83,29 @@ function MobileSync() {
 function Section({
   title,
   meta,
+  action,
   children,
 }: {
   title: string;
   meta?: string;
+  action?: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (
     <section className="mt-6">
       <div className="flex items-baseline gap-2 px-4 pb-1.5">
         <h2 className="text-[13px] font-medium tracking-[0.01em] text-muted">{title}</h2>
+        {action ? <div className="ml-auto -mb-1">{action}</div> : null}
         {meta ? (
-          <span className="ml-auto font-mono text-[12.5px] text-muted/70">{meta}</span>
+          <span
+            className={
+              action
+                ? "font-mono text-[12.5px] text-muted/70"
+                : "ml-auto font-mono text-[12.5px] text-muted/70"
+            }
+          >
+            {meta}
+          </span>
         ) : null}
       </div>
       <div className="border-t border-rule bg-sheet/40">{children}</div>
@@ -895,14 +905,24 @@ function TreeView({
                   )}
                 </button>
                 {editableCompany ? (
-                  <button
-                    type="button"
-                    onClick={() => onEditCompany(company.id)}
-                    aria-label="Edit company objective"
-                    className="mr-3 p-1 text-muted"
-                  >
-                    <Pencil size={14} />
-                  </button>
+                  <div className="mr-2 flex shrink-0 items-center">
+                    <button
+                      type="button"
+                      onClick={() => onAddObjective(company.id)}
+                      aria-label="Add team objective"
+                      className="p-1.5 text-muted active:text-ink"
+                    >
+                      <Plus size={16} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onEditCompany(company.id)}
+                      aria-label="Edit company objective"
+                      className="p-1.5 text-muted active:text-ink"
+                    >
+                      <Pencil size={13} />
+                    </button>
+                  </div>
                 ) : null}
               </div>
 
@@ -948,14 +968,24 @@ function TreeView({
                               <ChevronRight size={17} className="mt-4 shrink-0" />
                             )}
                           </button>
-                          <button
-                            type="button"
-                            onClick={() => onEditObjective(objective.id)}
-                            aria-label="Edit team objective"
-                            className="mt-3 p-1 text-muted"
-                          >
-                            <Pencil size={13} />
-                          </button>
+                          <div className="mt-2.5 flex shrink-0 items-center pr-1.5">
+                            <button
+                              type="button"
+                              onClick={() => onAddKeyResult(objective.id)}
+                              aria-label="Add key result"
+                              className="p-1.5 text-muted active:text-ink"
+                            >
+                              <Plus size={15} />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => onEditObjective(objective.id)}
+                              aria-label="Edit team objective"
+                              className="p-1.5 text-muted active:text-ink"
+                            >
+                              <Pencil size={13} />
+                            </button>
+                          </div>
                         </div>
 
                         {teamExpanded ? (
@@ -985,14 +1015,24 @@ function TreeView({
                                         <ChevronRight size={16} />
                                       )}
                                     </button>
-                                    <button
-                                      type="button"
-                                      onClick={() => onEditKeyResult(objective.id, kr.id)}
-                                      aria-label="Edit key result"
-                                      className="px-1 text-muted"
-                                    >
-                                      <Pencil size={12} />
-                                    </button>
+                                    <div className="flex shrink-0 items-center pr-1.5">
+                                      <button
+                                        type="button"
+                                        onClick={() => onAddAction(objective.id, kr.id)}
+                                        aria-label="Add key initiative"
+                                        className="p-1.5 text-muted active:text-ink"
+                                      >
+                                        <Plus size={14} />
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => onEditKeyResult(objective.id, kr.id)}
+                                        aria-label="Edit key result"
+                                        className="p-1.5 text-muted active:text-ink"
+                                      >
+                                        <Pencil size={12} />
+                                      </button>
+                                    </div>
                                   </div>
                                   {krExpanded ? (
                                     <>
@@ -1011,41 +1051,17 @@ function TreeView({
                                           No key initiatives.
                                         </p>
                                       ) : null}
-                                      <button
-                                        type="button"
-                                        onClick={() => onAddAction(objective.id, kr.id)}
-                                        className="flex w-full items-center gap-1.5 border-t border-dashed border-rule py-2.5 pl-4 text-[12.5px] text-muted active:bg-paper/60"
-                                      >
-                                        <Plus size={13} /> Add key initiative
-                                      </button>
                                     </>
                                   ) : null}
                                 </div>
                               );
                             })}
-                            <button
-                              type="button"
-                              onClick={() => onAddKeyResult(objective.id)}
-                              className="mx-4 mt-2 flex w-[calc(100%-2rem)] items-center justify-center gap-1.5 border border-dashed border-rule py-2.5 text-[12.5px] text-muted active:bg-paper/60"
-                            >
-                              <Plus size={13} /> Add key result
-                            </button>
                           </>
                         ) : null}
                       </div>
                     );
                   })
                 : null}
-
-              {companyExpanded && editableCompany ? (
-                <button
-                  type="button"
-                  onClick={() => onAddObjective(company.id)}
-                  className="mx-4 mt-3 flex w-[calc(100%-2rem)] items-center justify-center gap-1.5 border border-dashed border-rule py-2.5 text-[12.5px] text-muted active:bg-paper/60"
-                >
-                  <Plus size={13} /> Add team objective
-                </button>
-              ) : null}
             </section>
           );
         })
@@ -1054,9 +1070,9 @@ function TreeView({
       <button
         type="button"
         onClick={onAddCompany}
-        className="mx-4 mt-6 flex w-[calc(100%-2rem)] items-center justify-center gap-1.5 border border-dashed border-rule py-3 text-[13px] text-muted active:bg-paper/60"
+        className="mx-4 mt-8 flex w-[calc(100%-2rem)] items-center gap-1.5 border-t border-rule pt-3 pb-1 text-[12.5px] text-muted active:text-ink"
       >
-        <Plus size={14} /> Add company objective
+        <Plus size={13} /> New company objective
       </button>
     </div>
   );
@@ -1067,11 +1083,13 @@ function DatesView({
   openMilestone,
   toggleMilestone,
   openFixed,
+  onAdd,
 }: {
   doc: ReturnType<typeof usePlan.getState>["doc"];
   openMilestone: (milestone: Milestone) => void;
   toggleMilestone: (milestone: Milestone) => void;
   openFixed: (fixed: FixedDate) => void;
+  onAdd: (kind: AddKind) => void;
 }) {
   const today = todayIso();
   const milestones = [...doc.milestones].sort((a, b) => a.date.localeCompare(b.date));
@@ -1087,7 +1105,20 @@ function DatesView({
         </p>
       </div>
 
-      <Section title="Milestones" meta={`${done} done`}>
+      <Section
+        title="Milestones"
+        meta={`${done} done`}
+        action={
+          <button
+            type="button"
+            onClick={() => onAdd("milestone")}
+            aria-label="Add milestone"
+            className="p-1 text-muted active:text-ink"
+          >
+            <Plus size={15} />
+          </button>
+        }
+      >
         {milestones.length === 0 ? (
           <p className="px-4 py-4 text-[14px] text-muted">No milestones yet.</p>
         ) : (
@@ -1103,7 +1134,20 @@ function DatesView({
         )}
       </Section>
 
-      <Section title="Fixed dates" meta={`${fixed.length}`}>
+      <Section
+        title="Fixed dates"
+        meta={`${fixed.length}`}
+        action={
+          <button
+            type="button"
+            onClick={() => onAdd("fixed")}
+            aria-label="Add fixed date"
+            className="p-1 text-muted active:text-ink"
+          >
+            <Plus size={15} />
+          </button>
+        }
+      >
         {fixed.length === 0 ? (
           <p className="px-4 py-4 text-[14px] text-muted">No fixed dates yet.</p>
         ) : (
@@ -1738,7 +1782,6 @@ export function MobilePlanner({ onAdd }: { onAdd: (kind: AddKind) => void }) {
   const sync = usePlan((state) => state.sync);
 
   const [tab, setTab] = useState<Tab>("now");
-  const [captureOpen, setCaptureOpen] = useState(false);
   const [edit, setEdit] = useState<EditTarget | null>(null);
   const mainRef = useRef<HTMLDivElement>(null);
 
@@ -1858,14 +1901,6 @@ export function MobilePlanner({ onAdd }: { onAdd: (kind: AddKind) => void }) {
           <span className="text-[16px] font-semibold tracking-[-0.01em]">Work 2027</span>
           <div className="ml-auto flex items-center gap-2.5">
             <MobileSync />
-            <button
-              type="button"
-              onClick={() => setCaptureOpen(true)}
-              aria-label="Add to the plan"
-              className="flex size-8 items-center justify-center rounded-full bg-ink text-sheet"
-            >
-              <Plus size={16} />
-            </button>
           </div>
         </div>
         {sync === "error" ? (
@@ -1918,6 +1953,7 @@ export function MobilePlanner({ onAdd }: { onAdd: (kind: AddKind) => void }) {
             openMilestone={(milestone) => select({ type: "milestone", id: milestone.id })}
             toggleMilestone={toggleMilestone}
             openFixed={(fixed) => select({ type: "fixed", id: fixed.id })}
+            onAdd={onAdd}
           />
         ) : null}
         {tab === "okrs" ? (
@@ -1967,62 +2003,6 @@ export function MobilePlanner({ onAdd }: { onAdd: (kind: AddKind) => void }) {
           </button>
         ))}
       </nav>
-
-      {captureOpen ? (
-        <div
-          className="fixed inset-0 z-50 flex flex-col justify-end bg-ink/25"
-          onClick={() => setCaptureOpen(false)}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Add to the plan"
-            className="rounded-t-[10px] border-t border-rule bg-sheet px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-2.5"
-            onClick={(event) => event.stopPropagation()}
-          >
-            <div className="mx-auto h-1 w-9 rounded-full bg-rule" />
-            <p className="mt-4 text-[13px] font-medium text-muted">Add to the plan</p>
-            <div className="mt-2 divide-y divide-rule/60">
-              {(
-                [
-                  [
-                    "action",
-                    "Key Initiative",
-                    "Work that moves a key result",
-                    Check,
-                  ],
-                  ["milestone", "Milestone", "A date that matters", Flag],
-                  ["fixed", "Fixed date", "Fair, shutdown, holiday", Diamond],
-                ] as const
-              ).map(([kind, label, hint, Icon]) => (
-                <button
-                  key={kind}
-                  type="button"
-                  onClick={() => {
-                    setCaptureOpen(false);
-                    onAdd(kind);
-                  }}
-                  className="flex w-full items-center gap-3 py-3.5 text-left"
-                >
-                  <Icon size={16} className="text-muted" />
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-[17px] font-medium">{label}</span>
-                    <span className="block text-[12.5px] text-muted">{hint}</span>
-                  </span>
-                  <ChevronRight size={16} className="text-muted/40" />
-                </button>
-              ))}
-            </div>
-            <button
-              type="button"
-              onClick={() => setCaptureOpen(false)}
-              className="mt-2 h-10 w-full rounded-[2px] border border-rule text-[14px] text-muted"
-            >
-              Cancel
-            </button>
-          </div>
-        </div>
-      ) : null}
 
       {edit ? (
         edit.type === "company" ? (
