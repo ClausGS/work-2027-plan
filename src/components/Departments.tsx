@@ -216,13 +216,18 @@ export function DepartmentsPage({ onClose }: { onClose?: () => void }) {
                       onClick={() => setEditing(department)}
                       className="flex w-full items-center gap-3 py-3 text-left"
                     >
-                      <span className="w-[190px] shrink-0 truncate text-[14px] font-medium">
-                        {department.name}
+                      <span className="min-w-0 flex-1 md:w-[190px] md:flex-none">
+                        <span className="block truncate text-[14px] font-medium">
+                          {department.name}
+                        </span>
+                        <span className="mt-0.5 block truncate font-mono text-[11px] text-muted md:hidden">
+                          {department.owner || "no owner"} · {department.code || "no code"}
+                        </span>
                       </span>
-                      <span className="w-[130px] shrink-0 truncate font-mono text-[11.5px] text-muted">
+                      <span className="hidden w-[130px] shrink-0 truncate font-mono text-[11.5px] text-muted md:block">
                         {department.owner || "no owner"}
                       </span>
-                      <span className="min-w-0 flex-1 truncate font-mono text-[11.5px] text-muted">
+                      <span className="hidden min-w-0 flex-1 truncate font-mono text-[11.5px] text-muted md:block">
                         {department.code || "no code"}
                       </span>
                       <span className="shrink-0 font-mono text-[11px] text-muted">
