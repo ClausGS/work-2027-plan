@@ -55,9 +55,17 @@ export function weekday(isoDate: string): number {
   return new Date(ms(isoDate)).getUTCDay();
 }
 
+/** Day-month-year, e.g. 12-Jan-27. */
 export function formatShort(isoDate: string): string {
   const d = new Date(ms(isoDate));
-  return `${monthNames()[d.getUTCMonth()]} ${d.getUTCDate()}`;
+  const year = String(d.getUTCFullYear()).slice(-2);
+  return `${pad(d.getUTCDate())}-${monthNames()[d.getUTCMonth()]}-${year}`;
+}
+
+/** Day-month without the year, e.g. 12-Jan. */
+export function formatDayMonth(isoDate: string): string {
+  const d = new Date(ms(isoDate));
+  return `${pad(d.getUTCDate())}-${monthNames()[d.getUTCMonth()]}`;
 }
 
 export function formatRange(start: string, end: string): string {

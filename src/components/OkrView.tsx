@@ -62,8 +62,8 @@ export function OkrView() {
           <div>
             <h1 className="text-[24px] font-semibold leading-none tracking-[-0.03em]">OKRs</h1>
             <p className="mt-2 max-w-[68ch] text-[12.5px] leading-relaxed text-muted">
-              Company objectives hold team objectives. Team objectives hold key results and key
-              initiatives. Lead with one team objective per quarter and keep the others sustaining.
+              Company objectives hold team objectives. Team objectives hold key results. Key
+              results hold the key initiatives that move them.
             </p>
           </div>
           <div className="flex items-center gap-3">
@@ -281,24 +281,10 @@ function ObjectiveColumn({
   return (
     <section>
       <div className="flex items-center gap-2 pt-3">
+        <span className="font-mono text-[9px] uppercase tracking-[0.02em] text-muted">
+          team objective
+        </span>
         <span className="ml-auto" />
-        <select
-          aria-label="Lead quarter"
-          value={objective.quarter}
-          onChange={(event) =>
-            update((draft) => {
-              const item = draft.objectives.find((o) => o.id === objective.id);
-              if (item) item.quarter = Number(event.target.value) as Objective["quarter"];
-            })
-          }
-          className="h-6 rounded-[1px] border-0 bg-transparent px-1 font-mono text-[10px] text-muted hover:bg-ink/5 focus:outline-none"
-        >
-          <option value={0}>No lead quarter</option>
-          <option value={1}>Lead Q1</option>
-          <option value={2}>Lead Q2</option>
-          <option value={3}>Lead Q3</option>
-          <option value={4}>Lead Q4</option>
-        </select>
         <DangerButton
           className="h-6 px-1"
           label="Delete objective"

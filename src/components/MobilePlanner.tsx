@@ -33,6 +33,7 @@ import { krCounts, krProgress, objectiveProgress } from "@/lib/rows";
 import {
   addDays,
   dayDiff,
+  formatDayMonth,
   formatRange,
   formatShort,
   monthNames,
@@ -122,6 +123,7 @@ function ActionRow({
   onToggle,
   onMenu,
   color = "#53666E",
+  showContext = true,
 }: {
   entry: Entry;
   today: string;
@@ -130,6 +132,7 @@ function ActionRow({
   onToggle: () => void;
   onMenu?: () => void;
   color?: string;
+  showContext?: boolean;
 }) {
   const { action, objective, kr } = entry;
   const done = action.status === "done";
@@ -171,22 +174,24 @@ function ActionRow({
               : "mt-1 block font-mono text-[12.5px]"
           }
         >
-          <span className={clsx("flex min-w-0 items-center gap-1.5", !grouped && "text-muted")}>
-            <span
-              className="inline-block size-[5px] shrink-0 rounded-full"
-              style={{ backgroundColor: color }}
-            />
-            <span className="truncate">
-              {objective
-                ? `${objective.title}${kr && !grouped ? ` · ${kr.title}` : ""}`
-                : "No objective"}
+          {showContext ? (
+            <span className={clsx("flex min-w-0 items-center gap-1.5", !grouped && "text-muted")}>
+              <span
+                className="inline-block size-[5px] shrink-0 rounded-full"
+                style={{ backgroundColor: color }}
+              />
+              <span className="truncate">
+                {objective
+                  ? `${objective.title}${kr && !grouped ? ` · ${kr.title}` : ""}`
+                  : "No objective"}
+              </span>
             </span>
-          </span>
+          ) : null}
           <span
             className={grouped ? undefined : "mt-0.5 block"}
             style={{ color: overdue ? "#B0422A" : undefined }}
           >
-            {formatRange(action.start, action.end)}
+            Due {formatDayMonth(action.end)}
             {overdue ? " · overdue" : ""}
             {blocked ? " · blocked" : ""}
           </span>
@@ -316,11 +321,10 @@ function NowView({
     .sort((a, b) => a.start.localeCompare(b.start))
     .slice(0, 3);
 
-  const dateLabel = new Date().toLocaleDateString("en-GB", {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-  });
+  const now = new Date();
+  const dateLabel = `${String(now.getDate()).padStart(2, "0")}-${
+    monthNames()[now.getMonth()]
+  }-${String(now.getFullYear()).slice(-2)}`;
 
   return (
     <div className="pb-6">
@@ -977,10 +981,6 @@ function TreeView({
                       style={{ color: companyPalette.deep }}
                     >
                       company objective
-                      <span className="text-muted">
-                        {" · "}
-                        {teams.length} team {teams.length === 1 ? "objective" : "objectives"}
-                      </span>
                     </div>
                     <h2
                       className="mt-0.5 text-[19px] font-semibold leading-tight"
@@ -1022,10 +1022,8 @@ function TreeView({
                               {teamExpanded ? <ChevronDown size={17} /> : <ChevronRight size={17} />}
                             </span>
                             <div className="min-w-0 flex-1">
-                              <div className="font-mono text-[11.5px] text-muted">
-                                {objective.quarter
-                                  ? `Lead Q${objective.quarter}`
-                                  : "Sustaining"}
+                              <div className="font-mono text-[10px] text-muted">
+                                team objective
                               </div>
                               <h3 className="mt-0.5 text-[20px] font-semibold leading-tight tracking-[-0.02em]">
                                 {objective.title || "Untitled objective"}
@@ -1080,9 +1078,14 @@ function TreeView({
                                           <ChevronRight size={16} />
                                         )}
                                       </span>
-                                      <span className="min-w-0 flex-1 text-[15px] font-semibold leading-snug">
-                                        {kr.title || "Untitled key result"}
-                                      </span>
+                                      <div className="min-w-0 flex-1">
+                                        <div className="font-mono text-[10px] text-muted">
+                                          key result
+                                        </div>
+                                        <div className="text-[15px] font-semibold leading-snug">
+                                          {kr.title || "Untitled key result"}
+                                        </div>
+                                      </div>
                                       <span className="shrink-0 font-mono text-[11px] text-muted">
                                         {counts.done}/{counts.total}
                                       </span>
@@ -1111,6 +1114,7 @@ function TreeView({
                                           entry={entry}
                                           today={today}
                                           grouped
+                                          showContext={false}
                                           color={companyPalette.base}
                                           onOpen={() => openAction(entry)}
                                           onToggle={() => toggleAction(entry)}
@@ -1359,8 +1363,8 @@ function OkrsView({
                     className="block w-full px-4 pt-3 text-left active:bg-paper/60"
                   >
                     <div className="flex items-baseline justify-between gap-2">
-                      <span className="font-mono text-[12.5px] text-muted">
-                        {objective.quarter ? `Lead Q${objective.quarter}` : "Sustaining"}
+                      <span className="font-mono text-[10px] text-muted">
+                        team objective
                       </span>
                       <span className="flex shrink-0 items-center gap-1.5 font-mono text-[12px] text-muted">
                         {Math.round(progress)}%
@@ -1725,25 +1729,6 @@ function EditSheet({
                     {company.title}
                   </option>
                 ))}
-              </select>
-            </label>
-
-            <label className="mt-4 block">
-              <span className={fieldLabel}>Lead quarter</span>
-              <select
-                value={objective.quarter}
-                onChange={(event) =>
-                  patchObjective((item) => {
-                    item.quarter = Number(event.target.value) as Objective["quarter"];
-                  })
-                }
-                className={`${field} h-12`}
-              >
-                <option value={0}>No lead quarter</option>
-                <option value={1}>Lead Q1</option>
-                <option value={2}>Lead Q2</option>
-                <option value={3}>Lead Q3</option>
-                <option value={4}>Lead Q4</option>
               </select>
             </label>
 
