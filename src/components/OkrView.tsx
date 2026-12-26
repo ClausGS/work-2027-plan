@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
   Check,
   ChevronDown,
@@ -54,6 +54,7 @@ export function OkrView() {
   const [filter, setFilter] = useState<Filter>("all");
   const [showComments, setShowComments] = useState(false);
   const [commentQuarter, setCommentQuarter] = useState<QuarterKey>("1");
+  const [editingUpdate, setEditingUpdate] = useState<string | null>(null);
   const [menu, setMenu] = useState<string | null>(null);
   const [companyEditor, setCompanyEditor] = useState<CompanyObjective | "new" | null>(null);
   const [objectiveEditor, setObjectiveEditor] = useState<string | null>(null);
@@ -169,6 +170,43 @@ export function OkrView() {
       if (!item.companyIds.includes(companyId)) item.companyIds.push(companyId);
     });
     setCompanyPicker(false);
+  };
+
+  const setUpdate = (
+    objectiveId: string,
+    krId: string | null,
+    actionId: string | null,
+    text: string,
+  ) => {
+    update((draft) => {
+      const objective = draft.objectives.find((item) => item.id === objectiveId);
+      if (!objective) return;
+      const value = text.trim();
+
+      if (!krId) {
+        objective.updates ??= {};
+        if (value) objective.updates[commentQuarter] = text;
+        else delete objective.updates[commentQuarter];
+        return;
+      }
+
+      const kr = objective.keyResults.find((item) => item.id === krId);
+      if (!kr) return;
+
+      if (!actionId) {
+        kr.updates ??= {};
+        if (value) kr.updates[commentQuarter] = text;
+        else delete kr.updates[commentQuarter];
+        return;
+      }
+
+      const action = kr.actions.find((item) => item.id === actionId);
+      if (!action) return;
+      action.updates ??= {};
+      if (value) action.updates[commentQuarter] = text;
+      else delete action.updates[commentQuarter];
+    });
+    setEditingUpdate(null);
   };
 
   const toggleAction = (objectiveId: string, actionId: string) => {
@@ -428,7 +466,14 @@ export function OkrView() {
                           ) : null}
                           </div>
                           {showComments ? (
-                            <UpdateCell text={objective.updates?.[commentQuarter]} />
+                            <UpdateCell
+                              text={objective.updates?.[commentQuarter]}
+                              readOnly={!editable}
+                              editing={editingUpdate === `obj:${objective.id}`}
+                              onStart={() => setEditingUpdate(`obj:${objective.id}`)}
+                              onCancel={() => setEditingUpdate(null)}
+                              onSave={(text) => setUpdate(objective.id, null, null, text)}
+                            />
                           ) : null}
                         </div>
 
@@ -502,7 +547,18 @@ export function OkrView() {
                                     ) : null}
                                     </div>
                                     {showComments ? (
-                                      <UpdateCell text={kr.updates?.[commentQuarter]} />
+                                      <UpdateCell
+                                        text={kr.updates?.[commentQuarter]}
+                                        readOnly={!editable}
+                                        editing={editingUpdate === `kr:${kr.id}`}
+                                        onStart={() =>
+                                          setEditingUpdate(`kr:${kr.id}`)
+                                        }
+                                        onCancel={() => setEditingUpdate(null)}
+                                        onSave={(text) =>
+                                          setUpdate(objective.id, kr.id, null, text)
+                                        }
+                                      />
                                     ) : null}
                                   </div>
 
@@ -587,6 +643,22 @@ export function OkrView() {
                                           {showComments ? (
                                             <UpdateCell
                                               text={action.updates?.[commentQuarter]}
+                                              readOnly={!editable}
+                                              editing={
+                                                editingUpdate === `action:${action.id}`
+                                              }
+                                              onStart={() =>
+                                                setEditingUpdate(`action:${action.id}`)
+                                              }
+                                              onCancel={() => setEditingUpdate(null)}
+                                              onSave={(text) =>
+                                                setUpdate(
+                                                  objective.id,
+                                                  kr.id,
+                                                  action.id,
+                                                  text,
+                                                )
+                                              }
                                             />
                                           ) : null}
                                         </div>
@@ -715,15 +787,95 @@ export function OkrView() {
   );
 }
 
-function UpdateCell({ text }: { text?: string }) {
+function UpdateCell({
+  text,
+  readOnly,
+  editing,
+  onStart,
+  onCancel,
+  onSave,
+}: {
+  text?: string;
+  readOnly: boolean;
+  editing: boolean;
+  onStart: () => void;
+  onCancel: () => void;
+  onSave: (text: string) => void;
+}) {
+  const [draft, setDraft] = useState(text ?? "");
+  const cancelled = useRef(false);
+
+  const start = () => {
+    setDraft(text ?? "");
+    cancelled.current = false;
+    onStart();
+  };
+
+  const commit = () => {
+    if (cancelled.current) {
+      cancelled.current = false;
+      return;
+    }
+    onSave(draft);
+  };
+
+  if (editing) {
+    return (
+      <div className="border-l border-rule/40 bg-paper/40 px-3 py-2">
+        <textarea
+          autoFocus
+          rows={4}
+          value={draft}
+          onChange={(event) => setDraft(event.target.value)}
+          onBlur={commit}
+          onKeyDown={(event) => {
+            if (event.key === "Escape") {
+              cancelled.current = true;
+              onCancel();
+            }
+            if ((event.metaKey || event.ctrlKey) && event.key === "Enter") {
+              event.currentTarget.blur();
+            }
+          }}
+          placeholder="What moved this quarter?"
+          className="w-full resize-y rounded-[2px] border border-ink/25 bg-sheet px-2 py-1.5 text-[12.5px] leading-relaxed focus:border-ink/50 focus:outline-none"
+        />
+        <p className="mt-1 font-mono text-[10px] text-muted/70">
+          Saves when you click away · Esc cancels
+        </p>
+      </div>
+    );
+  }
+
   const clean = text?.trim();
+
+  if (readOnly) {
+    return (
+      <div className="border-l border-rule/40 px-4 py-2.5">
+        {clean ? (
+          <p className="whitespace-pre-wrap text-[12.5px] leading-relaxed">{clean}</p>
+        ) : (
+          <span className="font-mono text-[11px] text-muted/40">—</span>
+        )}
+      </div>
+    );
+  }
+
   return (
-    <div className="border-l border-rule/40 px-4 py-2.5">
-      {clean ? (
-        <p className="whitespace-pre-wrap text-[12.5px] leading-relaxed">{clean}</p>
-      ) : (
-        <span className="font-mono text-[11px] text-muted/40">—</span>
-      )}
+    <div className="border-l border-rule/40 px-4 py-2">
+      <button
+        type="button"
+        onClick={start}
+        className="block w-full rounded-[2px] px-1 py-0.5 text-left hover:bg-paper/70"
+      >
+        {clean ? (
+          <span className="whitespace-pre-wrap text-[12.5px] leading-relaxed">
+            {clean}
+          </span>
+        ) : (
+          <span className="font-mono text-[11px] text-muted/50">+ Add update</span>
+        )}
+      </button>
     </div>
   );
 }
