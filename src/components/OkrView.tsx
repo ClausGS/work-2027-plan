@@ -16,6 +16,7 @@ import { COMPANY_COLORS, COMPANY_COLOR_ORDER } from "@/lib/colors";
 import { getCompanyGroups } from "@/lib/companies";
 import {
   canEditDepartment,
+  departmentOf,
   filterDocByDepartment,
   findDepartment,
 } from "@/lib/departments";
@@ -325,6 +326,9 @@ export function OkrView() {
                             <span className="min-w-0 flex-1">
                               <span className="block font-mono text-[9.5px] uppercase tracking-[0.04em] text-muted">
                                 department objective
+                                {!activeDepartment && departmentOf(doc, objective)
+                                  ? ` · ${departmentOf(doc, objective)?.name}`
+                                  : ""}
                               </span>
                               <span className="mt-0.5 block truncate text-[19px] font-semibold leading-tight tracking-[-0.02em]">
                                 {objective.title || "Untitled objective"}

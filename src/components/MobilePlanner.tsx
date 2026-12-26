@@ -733,6 +733,9 @@ function TreeView({
                             <div className="min-w-0 flex-1">
                               <div className="font-mono text-[10px] text-muted">
                                 department objective
+                                {!activeDepartment && departmentOf(doc, objective)
+                                  ? ` · ${departmentOf(doc, objective)?.name}`
+                                  : ""}
                               </div>
                               <h3 className="mt-0.5 text-[19px] font-semibold leading-tight tracking-[-0.02em]">
                                 {objective.title || "Untitled objective"}
