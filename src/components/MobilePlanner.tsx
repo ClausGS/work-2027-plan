@@ -10,6 +10,7 @@ import {
   ChevronsUpDown,
   Compass,
   Diamond,
+  EllipsisVertical,
   ListChecks,
   ListTree,
   Pencil,
@@ -119,12 +120,14 @@ function ActionRow({
   grouped = false,
   onOpen,
   onToggle,
+  onMenu,
 }: {
   entry: Entry;
   today: string;
   grouped?: boolean;
   onOpen: () => void;
   onToggle: () => void;
+  onMenu?: () => void;
 }) {
   const { action, objective, kr } = entry;
   const done = action.status === "done";
@@ -188,7 +191,18 @@ function ActionRow({
           </span>
         </span>
       </button>
-      <ChevronRight size={16} className="mt-1 shrink-0 text-muted/40" />
+      {onMenu ? (
+        <button
+          type="button"
+          onClick={onMenu}
+          aria-label={`Actions for ${action.title}`}
+          className="-mr-1 mt-0.5 shrink-0 p-1 text-muted/60 active:text-ink"
+        >
+          <EllipsisVertical size={16} />
+        </button>
+      ) : (
+        <ChevronRight size={16} className="mt-1 shrink-0 text-muted/40" />
+      )}
     </div>
   );
 }
@@ -720,6 +734,19 @@ function PlanView({
   );
 }
 
+type TreeMenuTarget =
+  | { kind: "company"; title: string; companyId: string }
+  | { kind: "objective"; title: string; objectiveId: string }
+  | { kind: "kr"; title: string; objectiveId: string; krId: string }
+  | { kind: "action"; title: string; entry: Entry };
+
+type TreeMenuAction = {
+  label: string;
+  hint: string;
+  Icon: typeof Plus;
+  run: () => void;
+};
+
 function TreeView({
   doc,
   entries,
@@ -749,14 +776,21 @@ function TreeView({
   const [filter, setFilter] = useState<Filter>("all");
   const [query, setQuery] = useState("");
   const [collapsed, setCollapsed] = useState<string[]>([]);
+  const [menu, setMenu] = useState<TreeMenuTarget | null>(null);
   const needle = query.trim().toLowerCase();
   const filtering = filter !== "all" || Boolean(needle);
   const companies = doc.companyObjectives ?? [];
   const treeEntries = entries.filter((entry) => entry.objective);
+  const bauTotal = entries.filter((entry) => !entry.objective).length;
 
-  const visible = treeEntries.filter((entry) => {
+  const matchesFilter = (entry: Entry) => {
     if (filter === "open" && entry.action.status === "done") return false;
     if (filter === "done" && entry.action.status !== "done") return false;
+    return true;
+  };
+
+  const visible = treeEntries.filter((entry) => {
+    if (!matchesFilter(entry)) return false;
     if (!needle) return true;
     const company = companies.find((item) => item.id === entry.objective?.companyId);
     const haystack = `${entry.action.title} ${entry.objective?.title ?? ""} ${
@@ -765,10 +799,78 @@ function TreeView({
     return haystack.toLowerCase().includes(needle);
   });
 
+  const bauEntries = entries.filter((entry) => {
+    if (entry.objective || !matchesFilter(entry)) return false;
+    if (!needle) return true;
+    return entry.action.title.toLowerCase().includes(needle);
+  });
+
+  const bauKey = "section:bau";
+  const bauExpanded = !collapsed.includes(bauKey);
+
   const toggleSection = (key: string) =>
     setCollapsed((keys) =>
       keys.includes(key) ? keys.filter((item) => item !== key) : [...keys, key],
     );
+
+  const menuActions = (target: TreeMenuTarget): TreeMenuAction[] => {
+    if (target.kind === "company") {
+      return [
+        {
+          label: "Add team objective",
+          hint: "A new objective under this company",
+          Icon: Plus,
+          run: () => onAddObjective(target.companyId),
+        },
+        {
+          label: "Edit company objective",
+          hint: "Title and colour",
+          Icon: Pencil,
+          run: () => onEditCompany(target.companyId),
+        },
+      ];
+    }
+    if (target.kind === "objective") {
+      return [
+        {
+          label: "Add key result",
+          hint: "A measurable outcome for this objective",
+          Icon: Plus,
+          run: () => onAddKeyResult(target.objectiveId),
+        },
+        {
+          label: "Edit team objective",
+          hint: "Title, colour and company",
+          Icon: Pencil,
+          run: () => onEditObjective(target.objectiveId),
+        },
+      ];
+    }
+    if (target.kind === "kr") {
+      return [
+        {
+          label: "Add key initiative",
+          hint: "Work that moves this key result",
+          Icon: Plus,
+          run: () => onAddAction(target.objectiveId, target.krId),
+        },
+        {
+          label: "Edit key result",
+          hint: "Title and due date",
+          Icon: Pencil,
+          run: () => onEditKeyResult(target.objectiveId, target.krId),
+        },
+      ];
+    }
+    return [
+      {
+        label: "Edit key initiative",
+        hint: "Status, dates and notes",
+        Icon: Pencil,
+        run: () => openAction(target.entry),
+      },
+    ];
+  };
 
   const groups = getCompanyGroups(doc)
     .map((group) => ({
@@ -793,7 +895,7 @@ function TreeView({
         <h1 className="text-[36px] font-semibold leading-none tracking-[-0.035em]">Tree</h1>
         <p className="mt-2 font-mono text-[13px] text-muted">
           {companies.length} company · {doc.objectives.length} team · {treeEntries.length} key
-          initiatives
+          initiatives · {bauTotal} recurring
         </p>
       </div>
 
@@ -881,6 +983,9 @@ function TreeView({
                   onClick={() => toggleSection(companyKey)}
                   className="flex min-w-0 flex-1 items-center gap-2 px-4 py-2.5 text-left"
                 >
+                  <span className="shrink-0" style={{ color: companyPalette.deep }}>
+                    {companyExpanded ? <ChevronDown size={18} /> : <ChevronRight size={18} />}
+                  </span>
                   <div className="min-w-0 flex-1">
                     <div
                       className="font-mono text-[10px] font-medium"
@@ -899,31 +1004,18 @@ function TreeView({
                       {company.title}
                     </h2>
                   </div>
-                  {companyExpanded ? (
-                    <ChevronDown size={18} />
-                  ) : (
-                    <ChevronRight size={18} />
-                  )}
                 </button>
                 {editableCompany ? (
-                  <div className="mr-2 flex shrink-0 items-center">
-                    <button
-                      type="button"
-                      onClick={() => onAddObjective(company.id)}
-                      aria-label="Add team objective"
-                      className="p-1.5 text-muted active:text-ink"
-                    >
-                      <Plus size={16} />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onEditCompany(company.id)}
-                      aria-label="Edit company objective"
-                      className="p-1.5 text-muted active:text-ink"
-                    >
-                      <Pencil size={13} />
-                    </button>
-                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setMenu({ kind: "company", companyId: company.id, title: company.title })
+                    }
+                    aria-label={`Actions for ${company.title}`}
+                    className="mr-2 shrink-0 p-1.5 text-muted active:text-ink"
+                  >
+                    <EllipsisVertical size={16} />
+                  </button>
                 ) : null}
               </div>
 
@@ -943,6 +1035,9 @@ function TreeView({
                             className="flex min-w-0 flex-1 items-start gap-2 border-t-[3px] px-4 pt-3 pb-2 text-left"
                             style={{ borderTopColor: teamPalette.base }}
                           >
+                            <span className="mt-1.5 shrink-0 text-muted">
+                              {teamExpanded ? <ChevronDown size={17} /> : <ChevronRight size={17} />}
+                            </span>
                             <div className="min-w-0 flex-1">
                               <div className="font-mono text-[11.5px] text-muted">
                                 {objective.quarter
@@ -963,30 +1058,21 @@ function TreeView({
                                 </span>
                               </div>
                             </div>
-                            {teamExpanded ? (
-                              <ChevronDown size={17} className="mt-4 shrink-0" />
-                            ) : (
-                              <ChevronRight size={17} className="mt-4 shrink-0" />
-                            )}
                           </button>
-                          <div className="mt-2.5 flex shrink-0 items-center pr-1.5">
-                            <button
-                              type="button"
-                              onClick={() => onAddKeyResult(objective.id)}
-                              aria-label="Add key result"
-                              className="p-1.5 text-muted active:text-ink"
-                            >
-                              <Plus size={15} />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => onEditObjective(objective.id)}
-                              aria-label="Edit team objective"
-                              className="p-1.5 text-muted active:text-ink"
-                            >
-                              <Pencil size={13} />
-                            </button>
-                          </div>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setMenu({
+                                kind: "objective",
+                                objectiveId: objective.id,
+                                title: objective.title || "Untitled objective",
+                              })
+                            }
+                            aria-label={`Actions for ${objective.title || "untitled objective"}`}
+                            className="mr-2 mt-3 shrink-0 p-1.5 text-muted active:text-ink"
+                          >
+                            <EllipsisVertical size={16} />
+                          </button>
                         </div>
 
                         {teamExpanded ? (
@@ -1004,36 +1090,35 @@ function TreeView({
                                       onClick={() => toggleSection(krKey)}
                                       className="flex min-w-0 flex-1 items-center gap-2 px-4 py-2.5 text-left"
                                     >
+                                      <span className="shrink-0 text-muted">
+                                        {krExpanded ? (
+                                          <ChevronDown size={16} />
+                                        ) : (
+                                          <ChevronRight size={16} />
+                                        )}
+                                      </span>
                                       <span className="min-w-0 flex-1 text-[15px] font-semibold leading-snug">
                                         {kr.title || "Untitled key result"}
                                       </span>
                                       <span className="shrink-0 font-mono text-[11px] text-muted">
                                         {counts.done}/{counts.total}
                                       </span>
-                                      {krExpanded ? (
-                                        <ChevronDown size={16} />
-                                      ) : (
-                                        <ChevronRight size={16} />
-                                      )}
                                     </button>
-                                    <div className="flex shrink-0 items-center pr-1.5">
-                                      <button
-                                        type="button"
-                                        onClick={() => onAddAction(objective.id, kr.id)}
-                                        aria-label="Add key initiative"
-                                        className="p-1.5 text-muted active:text-ink"
-                                      >
-                                        <Plus size={14} />
-                                      </button>
-                                      <button
-                                        type="button"
-                                        onClick={() => onEditKeyResult(objective.id, kr.id)}
-                                        aria-label="Edit key result"
-                                        className="p-1.5 text-muted active:text-ink"
-                                      >
-                                        <Pencil size={12} />
-                                      </button>
-                                    </div>
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setMenu({
+                                          kind: "kr",
+                                          objectiveId: objective.id,
+                                          krId: kr.id,
+                                          title: kr.title || "Untitled key result",
+                                        })
+                                      }
+                                      aria-label={`Actions for ${kr.title || "untitled key result"}`}
+                                      className="mr-1.5 shrink-0 p-1.5 text-muted active:text-ink"
+                                    >
+                                      <EllipsisVertical size={15} />
+                                    </button>
                                   </div>
                                   {krExpanded ? (
                                     <>
@@ -1045,6 +1130,13 @@ function TreeView({
                                           grouped
                                           onOpen={() => openAction(entry)}
                                           onToggle={() => toggleAction(entry)}
+                                          onMenu={() =>
+                                            setMenu({
+                                              kind: "action",
+                                              entry,
+                                              title: entry.action.title || "Untitled initiative",
+                                            })
+                                          }
                                         />
                                       ))}
                                       {actions.length === 0 ? (
@@ -1068,6 +1160,71 @@ function TreeView({
         })
       )}
 
+      {!filtering || bauEntries.length > 0 ? (
+        <section
+          className="mt-6 border-l-[6px]"
+          style={{ borderColor: COMPANY_COLORS.graphite.base }}
+        >
+          <div
+            className="flex items-center gap-1"
+            style={{ backgroundColor: COMPANY_COLORS.graphite.soft }}
+          >
+            <button
+              type="button"
+              aria-expanded={bauExpanded}
+              onClick={() => toggleSection(bauKey)}
+              className="flex min-w-0 flex-1 items-center gap-2 px-4 py-2.5 text-left"
+            >
+              <span className="shrink-0" style={{ color: COMPANY_COLORS.graphite.deep }}>
+                {bauExpanded ? <ChevronDown size={18} /> : <ChevronRight size={18} />}
+              </span>
+              <div className="min-w-0 flex-1">
+                <div
+                  className="font-mono text-[10px] font-medium"
+                  style={{ color: COMPANY_COLORS.graphite.deep }}
+                >
+                  business as usual
+                  <span className="text-muted">
+                    {" · "}
+                    {bauEntries.length} {bauEntries.length === 1 ? "initiative" : "initiatives"}
+                  </span>
+                </div>
+                <h2
+                  className="mt-0.5 text-[19px] font-semibold leading-tight"
+                  style={{ color: COMPANY_COLORS.graphite.deep }}
+                >
+                  Recurring work
+                </h2>
+              </div>
+            </button>
+          </div>
+
+          {bauExpanded ? (
+            bauEntries.length === 0 ? (
+              <p className="px-4 py-3 text-[13px] text-muted">No recurring work.</p>
+            ) : (
+              bauEntries.map((entry) => (
+                <ActionRow
+                  key={entry.action.id}
+                  entry={entry}
+                  today={today}
+                  grouped
+                  onOpen={() => openAction(entry)}
+                  onToggle={() => toggleAction(entry)}
+                  onMenu={() =>
+                    setMenu({
+                      kind: "action",
+                      entry,
+                      title: entry.action.title || "Untitled initiative",
+                    })
+                  }
+                />
+              ))
+            )
+          ) : null}
+        </section>
+      ) : null}
+
       <button
         type="button"
         onClick={onAddCompany}
@@ -1075,6 +1232,50 @@ function TreeView({
       >
         <Plus size={13} /> New company objective
       </button>
+
+      {menu ? (
+        <div
+          className="fixed inset-0 z-50 flex flex-col justify-end bg-ink/25"
+          onClick={() => setMenu(null)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Item actions"
+            className="rounded-t-[10px] border-t border-rule bg-sheet px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-2.5"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="mx-auto h-1 w-9 rounded-full bg-rule" />
+            <p className="mt-4 truncate text-[16px] font-medium">{menu.title}</p>
+            <div className="mt-3 divide-y divide-rule/60">
+              {menuActions(menu).map(({ label, hint, Icon, run }) => (
+                <button
+                  key={label}
+                  type="button"
+                  onClick={() => {
+                    setMenu(null);
+                    run();
+                  }}
+                  className="flex w-full items-center gap-3 py-3.5 text-left"
+                >
+                  <Icon size={16} className="shrink-0 text-muted" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[16px] font-medium">{label}</span>
+                    <span className="block text-[12.5px] text-muted">{hint}</span>
+                  </span>
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={() => setMenu(null)}
+              className="mt-2 h-10 w-full rounded-[2px] border border-rule text-[14px] text-muted"
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }
