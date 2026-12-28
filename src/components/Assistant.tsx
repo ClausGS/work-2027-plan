@@ -24,7 +24,7 @@ interface SpeechRecognitionLike {
       }) => void)
     | null;
   onend: (() => void) | null;
-  onerror: (() => void) | null;
+  onerror: ((event: { error?: string }) => void) | null;
   start: () => void;
 }
 
@@ -211,7 +211,18 @@ export function Assistant() {
       setInput((value) => `${value} ${transcript}`.trim());
     };
     recognition.onend = () => setListening(false);
-    recognition.onerror = () => setListening(false);
+    recognition.onerror = (event) => {
+      setListening(false);
+      const code = event.error ?? "";
+      setError(
+        code === "not-allowed" || code === "service-not-allowed"
+          ? "Microphone permission denied. Allow the microphone for this site, then try again."
+          : code === "network"
+            ? "This browser has no speech service. Use the microphone on your keyboard instead."
+            : "Voice input failed. Use the microphone on your keyboard instead.",
+      );
+    };
+    setError(null);
     recognition.start();
     setListening(true);
   };
