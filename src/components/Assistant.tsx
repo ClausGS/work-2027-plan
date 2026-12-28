@@ -15,19 +15,6 @@ type Proposal = {
   args: Record<string, unknown>;
 };
 
-interface SpeechRecognitionLike {
-  lang: string;
-  interimResults: boolean;
-  onresult:
-    | ((event: {
-        results: { [index: number]: { [index: number]: { transcript: string } } };
-      }) => void)
-    | null;
-  onend: (() => void) | null;
-  onerror: ((event: { error?: string }) => void) | null;
-  start: () => void;
-}
-
 const suggestions = [
   "What is off target right now?",
   "Brief me on Q1 across all departments.",
@@ -46,8 +33,12 @@ export function Assistant() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [listening, setListening] = useState(false);
+  const [transcribing, setTranscribing] = useState(false);
   const [quarter, setQuarter] = useState("1");
   const scrollRef = useRef<HTMLDivElement>(null);
+  const recorderRef = useRef<MediaRecorder | null>(null);
+  const chunksRef = useRef<Blob[]>([]);
+  const timerRef = useRef<number | null>(null);
 
   const send = async (text: string) => {
     const clean = text.trim();
@@ -190,41 +181,97 @@ export function Assistant() {
     setApplied((items) => [...items, proposal.id]);
   };
 
-  const startVoice = () => {
-    const Ctor =
-      (window as unknown as { SpeechRecognition?: new () => SpeechRecognitionLike })
-        .SpeechRecognition ??
-      (
-        window as unknown as {
-          webkitSpeechRecognition?: new () => SpeechRecognitionLike;
-        }
-      ).webkitSpeechRecognition;
-    if (!Ctor) {
-      setError("Voice input is not supported in this browser.");
+  const stopRecording = () => {
+    recorderRef.current?.stop();
+    recorderRef.current = null;
+    setListening(false);
+    if (timerRef.current) {
+      window.clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+  };
+
+  const transcribeBlob = async (blob: Blob) => {
+    setTranscribing(true);
+    setError(null);
+    try {
+      const base64 = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result).split(",")[1] ?? "");
+        reader.onerror = () => reject(new Error("read"));
+        reader.readAsDataURL(blob);
+      });
+
+      const format = blob.type.includes("mp4")
+        ? "m4a"
+        : blob.type.includes("ogg")
+          ? "ogg"
+          : "webm";
+
+      const response = await fetch("/api/transcribe", {
+        method: "POST",
+        headers: {
+          "x-plan-passcode": passcode ?? "",
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({ audio: base64, format }),
+      });
+
+      if (response.status === 503) {
+        setError("Speech-to-text is not configured yet. Add OPENROUTER_API_KEY in Vercel.");
+        return;
+      }
+      if (!response.ok) {
+        setError("Could not transcribe that. Try again.");
+        return;
+      }
+
+      const data = (await response.json()) as { text?: string };
+      if (data.text) {
+        setInput((value) => `${value} ${data.text}`.trim());
+      } else {
+        setError("I could not hear anything. Try again.");
+      }
+    } catch {
+      setError("Could not transcribe that. Try again.");
+    } finally {
+      setTranscribing(false);
+    }
+  };
+
+  const startVoice = async () => {
+    if (listening) {
+      stopRecording();
       return;
     }
-    const recognition = new Ctor();
-    recognition.lang = "en-GB";
-    recognition.interimResults = false;
-    recognition.onresult = (event) => {
-      const transcript = event.results[0][0].transcript;
-      setInput((value) => `${value} ${transcript}`.trim());
-    };
-    recognition.onend = () => setListening(false);
-    recognition.onerror = (event) => {
-      setListening(false);
-      const code = event.error ?? "";
-      setError(
-        code === "not-allowed" || code === "service-not-allowed"
-          ? "Microphone permission denied. Allow the microphone for this site, then try again."
-          : code === "network"
-            ? "This browser has no speech service. Use the microphone on your keyboard instead."
-            : "Voice input failed. Use the microphone on your keyboard instead.",
-      );
-    };
-    setError(null);
-    recognition.start();
-    setListening(true);
+    if (transcribing) return;
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setError("Recording is not supported in this browser.");
+      return;
+    }
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const recorder = new MediaRecorder(stream);
+      chunksRef.current = [];
+      recorder.ondataavailable = (event) => {
+        if (event.data.size) chunksRef.current.push(event.data);
+      };
+      recorder.onstop = () => {
+        stream.getTracks().forEach((track) => track.stop());
+        const blob = new Blob(chunksRef.current, {
+          type: recorder.mimeType || "audio/webm",
+        });
+        if (blob.size > 0) void transcribeBlob(blob);
+      };
+      recorder.start();
+      recorderRef.current = recorder;
+      setError(null);
+      setListening(true);
+      timerRef.current = window.setTimeout(() => stopRecording(), 55_000);
+    } catch {
+      setError("Microphone permission denied. Allow the microphone for this site.");
+    }
   };
 
   useEffect(() => {
@@ -375,16 +422,21 @@ export function Assistant() {
               />
               <button
                 type="button"
-                onClick={startVoice}
-                aria-label="Dictate"
+                onClick={() => void startVoice()}
+                disabled={transcribing}
+                aria-label={listening ? "Stop dictating" : "Dictate"}
                 className={clsx(
-                  "flex size-9 shrink-0 items-center justify-center border",
+                  "flex size-9 shrink-0 items-center justify-center border disabled:opacity-60",
                   listening
                     ? "border-accent bg-accent-soft text-accent"
                     : "border-rule text-muted",
                 )}
               >
-                <Mic size={15} />
+                {transcribing ? (
+                  <Loader2 size={15} className="animate-spin" />
+                ) : (
+                  <Mic size={15} />
+                )}
               </button>
               <button
                 type="button"
@@ -396,6 +448,13 @@ export function Assistant() {
                 <Send size={15} />
               </button>
             </div>
+            {listening ? (
+              <p className="mt-1.5 font-mono text-[10px] text-accent">
+                Recording — tap the microphone to stop
+              </p>
+            ) : transcribing ? (
+              <p className="mt-1.5 font-mono text-[10px] text-muted">Transcribing…</p>
+            ) : null}
           </div>
         </div>
       ) : null}
