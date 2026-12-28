@@ -628,7 +628,9 @@ export async function POST(request: Request) {
                 .slice(0, 4)
             : [];
           return json({
-            reply: message.content ?? "Which option should I use?",
+            reply:
+              message.content ??
+              "Here is what I suggest. Pick one, or tell me your own.",
             proposals,
             options,
           });
