@@ -55,11 +55,17 @@ function compact(doc: PlanDoc, departmentId?: string) {
         title: objective.title,
         companyId: objective.companyId,
         departmentId: objective.departmentId,
-        health: objective.keyResults.map((kr) => ({
+        keyResults: objective.keyResults.map((kr) => ({
+          id: kr.id,
           title: kr.title,
           health: kr.health,
           metric: kr.metric,
           due: kr.due,
+          initiatives: kr.actions.map((action) => ({
+            id: action.id,
+            title: action.title,
+            status: action.status,
+          })),
         })),
       })),
   };
@@ -533,8 +539,15 @@ export async function POST(request: Request) {
   const departmentId =
     role.kind === "department" ? role.departmentId : body.departmentId ?? null;
 
+  const snapshot = JSON.stringify(compact(doc, departmentId ?? undefined)).slice(
+    0,
+    15000,
+  );
+
   const system = [
     `You are the assistant inside a 2027 OKR planner. Today is ${new Date().toISOString().slice(0, 10)}.`,
+    "PLAN SNAPSHOT (this is the current live plan; use it as ground truth):",
+    snapshot,
     `The live plan year is ${doc.year}. You are talking to a ${
       role.kind === "admin" ? "administrator who can edit every department" : "department owner"
     }.`,
@@ -544,6 +557,7 @@ export async function POST(request: Request) {
     `The quarter in view is Q${quarter}.`,
     "Rules:",
     "- Reading is unlimited. Use get_okrs, search_okrs and get_updates whenever you need facts.",
+    "- The snapshot above lists every department objective, its key results and their initiatives. Never say an item is missing if it appears there.",
     "- Every change must be proposed with a write tool. The user confirms before anything is saved. Never say a change is done.",
     "- You may only propose changes for the caller's own department (or any department for admins).",
     "- Be concise and concrete. Use the exact objective, key result and initiative names.",
