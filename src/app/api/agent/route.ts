@@ -18,16 +18,15 @@ function json(data: unknown, status = 200) {
 
 const READ_TOOLS = new Set(["get_okrs", "search_okrs", "get_updates"]);
 
-/** A proposal card is the confirmation; drop a trailing "shall I?" sentence. */
-function stripTrailingQuestion(reply: string): string {
-  const text = reply.trim();
-  if (!text.endsWith("?")) return text;
-  const start = Math.max(
-    text.lastIndexOf(".", text.length - 2),
-    text.lastIndexOf("!", text.length - 2),
-    text.lastIndexOf("\n", text.length - 2),
-  );
-  return start === -1 ? text : text.slice(0, start + 1).trim();
+/** A proposal card is the confirmation; drop trailing "shall I / please confirm" lines. */
+function stripConfirmation(reply: string): string {
+  const sentences = reply.trim().split(/(?<=[.?!])\s+/);
+  const ask =
+    /please confirm|would you like|shall i|should i|do you want|let me know|confirm if|okay to proceed|sound good|is that (ok|okay|fine)/i;
+  while (sentences.length > 0 && ask.test(sentences[sentences.length - 1])) {
+    sentences.pop();
+  }
+  return sentences.join(" ").trim();
 }
 
 /** Safety net: if the model asks a yes/no question in prose, still offer buttons. */
@@ -638,7 +637,7 @@ export async function POST(request: Request) {
       if (!message.tool_calls?.length) {
         const hasProposals = proposals.length > 0;
         const raw = message.content ?? "";
-        const reply = hasProposals ? stripTrailingQuestion(raw) : raw;
+        const reply = hasProposals ? stripConfirmation(raw) : raw;
         return json({
           reply,
           proposals,
@@ -666,7 +665,7 @@ export async function POST(request: Request) {
           const content = message.content ?? "";
           return json({
             reply: hasProposals
-              ? stripTrailingQuestion(content) ||
+              ? stripConfirmation(content) ||
                 "I have prepared the change below."
               : content || "Here is what I suggest. Pick one, or tell me your own.",
             proposals,
