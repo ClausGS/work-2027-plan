@@ -18,6 +18,18 @@ function json(data: unknown, status = 200) {
 
 const READ_TOOLS = new Set(["get_okrs", "search_okrs", "get_updates"]);
 
+/** A proposal card is the confirmation; drop a trailing "shall I?" sentence. */
+function stripTrailingQuestion(reply: string): string {
+  const text = reply.trim();
+  if (!text.endsWith("?")) return text;
+  const start = Math.max(
+    text.lastIndexOf(".", text.length - 2),
+    text.lastIndexOf("!", text.length - 2),
+    text.lastIndexOf("\n", text.length - 2),
+  );
+  return start === -1 ? text : text.slice(0, start + 1).trim();
+}
+
 /** Safety net: if the model asks a yes/no question in prose, still offer buttons. */
 function fallbackOptions(reply: string): string[] {
   const clean = reply.trim();
@@ -595,6 +607,8 @@ export async function POST(request: Request) {
     "- You may only propose changes for the caller's own department (or any department for admins).",
     "- Be concise and concrete. Use the exact objective, key result and initiative names.",
     "- When you need a decision or confirmation, you MUST call ask_user with 2–4 short options instead of asking in prose. Use Yes and No for binary questions. If your message ends with a question mark, it must have come with ask_user.",
+    "- When you attach a change proposal, do not ask the user to confirm in text; the Apply button is the confirmation. Say what you prepared and stop.",
+    "- Format for scanning: a short lead line, a blank line, then the proposed title on its own line in **bold**, then any detail as '-' bullets. Keep paragraphs to two or three lines.",
     "- Never invent numbers. If a value is unknown, ask.",
     body.mode === "brief"
       ? "- The user asked for a briefing. Read the plan and the chosen quarter updates, then write a short executive summary: progress by company objective, what is off target or in review, cross-department links and who has not reported. No proposals unless the user asked for a change."
@@ -622,8 +636,14 @@ export async function POST(request: Request) {
       messages.push(message);
 
       if (!message.tool_calls?.length) {
-        const reply = message.content ?? "";
-        return json({ reply, proposals, options: fallbackOptions(reply) });
+        const hasProposals = proposals.length > 0;
+        const raw = message.content ?? "";
+        const reply = hasProposals ? stripTrailingQuestion(raw) : raw;
+        return json({
+          reply,
+          proposals,
+          options: hasProposals ? [] : fallbackOptions(reply),
+        });
       }
 
       for (const call of message.tool_calls) {
@@ -635,15 +655,20 @@ export async function POST(request: Request) {
         }
 
         if (call.function.name === "ask_user") {
-          const options = Array.isArray(args.options)
-            ? args.options
-                .filter((value): value is string => typeof value === "string")
-                .slice(0, 4)
-            : [];
+          const hasProposals = proposals.length > 0;
+          const options = hasProposals
+            ? []
+            : Array.isArray(args.options)
+              ? args.options
+                  .filter((value): value is string => typeof value === "string")
+                  .slice(0, 4)
+              : [];
+          const content = message.content ?? "";
           return json({
-            reply:
-              message.content ??
-              "Here is what I suggest. Pick one, or tell me your own.",
+            reply: hasProposals
+              ? stripTrailingQuestion(content) ||
+                "I have prepared the change below."
+              : content || "Here is what I suggest. Pick one, or tell me your own.",
             proposals,
             options,
           });

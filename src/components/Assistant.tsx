@@ -15,6 +15,44 @@ type Proposal = {
   args: Record<string, unknown>;
 };
 
+function Bold({ text }: { text: string }) {
+  const parts = text.split(/(\*\*[^*]+\*\*)/g);
+  return (
+    <>
+      {parts.map((part, index) =>
+        part.startsWith("**") && part.endsWith("**") ? (
+          <strong key={index} className="font-semibold">
+            {part.slice(2, -2)}
+          </strong>
+        ) : (
+          <span key={index}>{part}</span>
+        ),
+      )}
+    </>
+  );
+}
+
+function RichText({ text }: { text: string }) {
+  const lines = text.split("\n");
+  return (
+    <div className="space-y-1">
+      {lines.map((line, index) => {
+        const trimmed = line.trim();
+        if (!trimmed) return <div key={index} className="h-1.5" />;
+        const bullet = /^[-*•]\s+/.test(trimmed);
+        return (
+          <p key={index} className={bullet ? "flex gap-1.5" : undefined}>
+            {bullet ? <span className="mt-[1px] shrink-0">•</span> : null}
+            <span>
+              <Bold text={bullet ? trimmed.replace(/^[-*•]\s+/, "") : trimmed} />
+            </span>
+          </p>
+        );
+      })}
+    </div>
+  );
+}
+
 const suggestions = [
   "What is off target right now?",
   "Brief me on Q1 across all departments.",
@@ -385,13 +423,17 @@ export function Assistant({
                 <div
                   key={`${message.role}-${index}`}
                   className={clsx(
-                    "max-w-[92%] whitespace-pre-wrap px-3 py-2 text-[13px] leading-relaxed",
+                    "max-w-[92%] px-3 py-2 text-[13px] leading-relaxed",
                     message.role === "user"
-                      ? "ml-auto bg-ink text-sheet"
+                      ? "ml-auto whitespace-pre-wrap bg-ink text-sheet"
                       : "border border-rule bg-paper text-ink",
                   )}
                 >
-                  {message.content}
+                  {message.role === "user" ? (
+                    message.content
+                  ) : (
+                    <RichText text={message.content} />
+                  )}
                 </div>
               ))}
 
