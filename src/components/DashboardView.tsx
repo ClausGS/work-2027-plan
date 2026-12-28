@@ -63,20 +63,38 @@ export function DashboardView() {
               who still owes a quarterly update.
             </p>
           </div>
-          <div className="flex h-9 rounded-[2px] border border-rule bg-sheet p-[2px]">
-            {QUARTER_KEYS.map((key) => (
-              <button
-                key={key}
-                type="button"
-                onClick={() => setQuarter(key)}
-                className={clsx(
-                  "h-full rounded-[1px] px-3 font-mono text-[11.5px]",
-                  quarter === key ? "bg-ink text-sheet" : "text-muted hover:text-ink",
-                )}
-              >
-                Q{key}
-              </button>
-            ))}
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() =>
+                window.dispatchEvent(
+                  new CustomEvent("okr:assistant", {
+                    detail: {
+                      quarter,
+                      prompt: `Give me the Q${quarter} brief: progress by company objective, what is off target or in review, cross-department links, and who has not reported. Keep it to ten lines.`,
+                    },
+                  }),
+                )
+              }
+              className="h-9 border border-rule bg-sheet px-3 text-[12px] text-muted hover:text-ink"
+            >
+              Brief me
+            </button>
+            <div className="flex h-9 rounded-[2px] border border-rule bg-sheet p-[2px]">
+              {QUARTER_KEYS.map((key) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setQuarter(key)}
+                  className={clsx(
+                    "h-full rounded-[1px] px-3 font-mono text-[11.5px]",
+                    quarter === key ? "bg-ink text-sheet" : "text-muted hover:text-ink",
+                  )}
+                >
+                  Q{key}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
 

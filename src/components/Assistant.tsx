@@ -1,0 +1,393 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { Check, Loader2, Mic, Send, Sparkles, X } from "lucide-react";
+import clsx from "clsx";
+import { usePlan } from "@/lib/store";
+import type { Status } from "@/lib/types";
+
+type Message = { role: "user" | "assistant"; content: string };
+
+type Proposal = {
+  id: string;
+  kind: string;
+  summary: string;
+  args: Record<string, unknown>;
+};
+
+interface SpeechRecognitionLike {
+  lang: string;
+  interimResults: boolean;
+  onresult:
+    | ((event: {
+        results: { [index: number]: { [index: number]: { transcript: string } } };
+      }) => void)
+    | null;
+  onend: (() => void) | null;
+  onerror: (() => void) | null;
+  start: () => void;
+}
+
+const suggestions = [
+  "What is off target right now?",
+  "Brief me on Q1 across all departments.",
+  "Which departments haven't updated this quarter?",
+];
+
+export function Assistant() {
+  const passcode = usePlan((state) => state.passcode);
+  const activeDepartment = usePlan((state) => state.activeDepartment);
+  const update = usePlan((state) => state.update);
+  const [open, setOpen] = useState(false);
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [proposals, setProposals] = useState<Proposal[]>([]);
+  const [applied, setApplied] = useState<string[]>([]);
+  const [input, setInput] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [listening, setListening] = useState(false);
+  const [quarter, setQuarter] = useState("1");
+  const scrollRef = useRef<HTMLDivElement>(null);
+
+  const send = async (text: string) => {
+    const clean = text.trim();
+    if (!clean || busy || !passcode) return;
+    setError(null);
+    setBusy(true);
+    setInput("");
+    const next = [...messages, { role: "user" as const, content: clean }];
+    setMessages(next);
+
+    try {
+      const response = await fetch("/api/agent", {
+        method: "POST",
+        headers: {
+          "x-plan-passcode": passcode,
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({
+          messages: next,
+          quarter,
+          departmentId: activeDepartment,
+          mode: "chat",
+        }),
+      });
+
+      if (response.status === 503) {
+        setError("The AI is not configured yet. Add OPENROUTER_API_KEY in Vercel.");
+        setBusy(false);
+        return;
+      }
+      if (!response.ok) {
+        setError("The assistant could not answer. Try again.");
+        setBusy(false);
+        return;
+      }
+
+      const data = (await response.json()) as {
+        reply: string;
+        proposals: Proposal[];
+      };
+      setMessages((items) => [
+        ...items,
+        { role: "assistant", content: data.reply || "…" },
+      ]);
+      setProposals((items) => [...items, ...(data.proposals ?? [])]);
+    } catch {
+      setError("The assistant could not answer. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const apply = (proposal: Proposal) => {
+    const args = proposal.args as Record<string, string | number | null>;
+    update((draft) => {
+      const objective = draft.objectives.find(
+        (item) => item.id === args.objectiveId,
+      );
+
+      if (proposal.kind === "set_kr_metric" && objective) {
+        const kr = objective.keyResults.find((item) => item.id === args.krId);
+        if (kr) kr.metric = args.metric as never;
+      }
+      if (proposal.kind === "set_kr_health" && objective) {
+        const kr = objective.keyResults.find((item) => item.id === args.krId);
+        if (kr) kr.health = args.health as never;
+      }
+      if (proposal.kind === "set_initiative_status" && objective) {
+        const action = objective.keyResults
+          .flatMap((kr) => kr.actions)
+          .find((item) => item.id === args.actionId);
+        if (action) action.status = args.status as Status;
+      }
+      if (proposal.kind === "write_update" && objective) {
+        const quarter = String(args.quarter);
+        const text = String(args.text);
+        if (args.actionId) {
+          const action = objective.keyResults
+            .flatMap((kr) => kr.actions)
+            .find((item) => item.id === args.actionId);
+          if (action) {
+            action.updates ??= {};
+            action.updates[quarter as "1"] = text;
+          }
+        } else if (args.krId) {
+          const kr = objective.keyResults.find((item) => item.id === args.krId);
+          if (kr) {
+            kr.updates ??= {};
+            kr.updates[quarter as "1"] = text;
+          }
+        } else {
+          objective.updates ??= {};
+          objective.updates[quarter as "1"] = text;
+        }
+      }
+      if (proposal.kind === "create_key_result" && objective) {
+        const start = typeof args.start === "number" ? args.start : null;
+        const target = typeof args.target === "number" ? args.target : null;
+        objective.keyResults.push({
+          id: crypto.randomUUID(),
+          title: String(args.title),
+          due: String(args.due),
+          actions: [],
+          ...(start !== null && target !== null
+            ? {
+                metric: {
+                  start,
+                  current: start,
+                  target,
+                  unit: args.unit ? String(args.unit) : undefined,
+                },
+              }
+            : {}),
+        });
+      }
+      if (proposal.kind === "create_initiative" && objective) {
+        const kr = objective.keyResults.find((item) => item.id === args.krId);
+        if (kr) {
+          kr.actions.push({
+            id: crypto.randomUUID(),
+            title: String(args.title),
+            start: String(args.start),
+            end: String(args.end),
+            status: "not-started",
+          });
+        }
+      }
+      if (proposal.kind === "create_department_objective") {
+        draft.objectives.push({
+          id: crypto.randomUUID(),
+          title: String(args.title),
+          color: "slate",
+          quarter: 0,
+          companyId: String(args.companyId),
+          departmentId: String(args.departmentId),
+          keyResults: [],
+        });
+      }
+    });
+    setApplied((items) => [...items, proposal.id]);
+  };
+
+  const startVoice = () => {
+    const Ctor =
+      (window as unknown as { SpeechRecognition?: new () => SpeechRecognitionLike })
+        .SpeechRecognition ??
+      (
+        window as unknown as {
+          webkitSpeechRecognition?: new () => SpeechRecognitionLike;
+        }
+      ).webkitSpeechRecognition;
+    if (!Ctor) {
+      setError("Voice input is not supported in this browser.");
+      return;
+    }
+    const recognition = new Ctor();
+    recognition.lang = "en-GB";
+    recognition.interimResults = false;
+    recognition.onresult = (event) => {
+      const transcript = event.results[0][0].transcript;
+      setInput((value) => `${value} ${transcript}`.trim());
+    };
+    recognition.onend = () => setListening(false);
+    recognition.onerror = () => setListening(false);
+    recognition.start();
+    setListening(true);
+  };
+
+  useEffect(() => {
+    const handler = (event: Event) => {
+      const detail = (
+        event as CustomEvent<{ prompt?: string; quarter?: string }>
+      ).detail;
+      setOpen(true);
+      if (detail?.quarter) setQuarter(detail.quarter);
+      if (detail?.prompt) void send(detail.prompt);
+    };
+    window.addEventListener("okr:assistant", handler);
+    return () => window.removeEventListener("okr:assistant", handler);
+  });
+
+  useEffect(() => {
+    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight });
+  }, [messages, proposals, busy]);
+
+  return (
+    <>
+      {!open ? (
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          className="fixed bottom-24 right-4 z-40 flex items-center gap-2 rounded-full bg-ink px-4 py-3 text-[13px] font-medium text-sheet shadow-[0_10px_30px_rgba(21,24,26,0.25)] md:bottom-6"
+        >
+          <Sparkles size={15} /> Ask
+        </button>
+      ) : null}
+
+      {open ? (
+        <div className="fixed inset-0 z-[80] flex flex-col bg-sheet md:inset-auto md:right-4 md:bottom-4 md:h-[640px] md:w-[430px] md:rounded-[6px] md:border md:border-rule md:shadow-[0_24px_60px_rgba(21,24,26,0.28)]">
+          <div className="flex items-center gap-2 border-b border-rule px-4 py-3">
+            <Sparkles size={15} />
+            <span className="text-[13.5px] font-semibold">Assistant</span>
+            <span className="font-mono text-[10px] text-muted">proposes, you confirm</span>
+            <button
+              type="button"
+              onClick={() => setOpen(false)}
+              aria-label="Close assistant"
+              className="ml-auto p-1 text-muted"
+            >
+              <X size={16} />
+            </button>
+          </div>
+
+          <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
+            {messages.length === 0 ? (
+              <div>
+                <p className="text-[12.5px] leading-relaxed text-muted">
+                  Ask about the plan, or tell me what changed and I will prepare the edit
+                  for you to confirm.
+                </p>
+                <div className="mt-3 space-y-1.5">
+                  {suggestions.map((suggestion) => (
+                    <button
+                      key={suggestion}
+                      type="button"
+                      onClick={() => void send(suggestion)}
+                      className="block w-full border border-rule px-2.5 py-2 text-left text-[12px] text-muted hover:text-ink"
+                    >
+                      {suggestion}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+
+            <div className="space-y-3">
+              {messages.map((message, index) => (
+                <div
+                  key={`${message.role}-${index}`}
+                  className={clsx(
+                    "max-w-[92%] whitespace-pre-wrap px-3 py-2 text-[13px] leading-relaxed",
+                    message.role === "user"
+                      ? "ml-auto bg-ink text-sheet"
+                      : "border border-rule bg-paper text-ink",
+                  )}
+                >
+                  {message.content}
+                </div>
+              ))}
+
+              {proposals.map((proposal) => (
+                <div key={proposal.id} className="border border-rule bg-paper p-3">
+                  <p className="font-mono text-[9px] uppercase tracking-[0.04em] text-muted">
+                    proposed change
+                  </p>
+                  <p className="mt-1 text-[12.5px] leading-relaxed">{proposal.summary}</p>
+                  {applied.includes(proposal.id) ? (
+                    <p className="mt-2 flex items-center gap-1.5 text-[11.5px] font-medium text-[#4F6B4A]">
+                      <Check size={13} /> Applied
+                    </p>
+                  ) : (
+                    <div className="mt-2 flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() => apply(proposal)}
+                        className="h-7 bg-ink px-3 text-[11.5px] font-medium text-sheet"
+                      >
+                        Apply
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setProposals((items) =>
+                            items.filter((item) => item.id !== proposal.id),
+                          )
+                        }
+                        className="h-7 border border-rule px-3 text-[11.5px] text-muted"
+                      >
+                        Discard
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ))}
+
+              {busy ? (
+                <p className="flex items-center gap-2 text-[12px] text-muted">
+                  <Loader2 size={13} className="animate-spin" /> Thinking
+                </p>
+              ) : null}
+
+              {error ? (
+                <p className="border border-rule bg-accent-soft/40 px-2.5 py-2 text-[11.5px] text-accent">
+                  {error}
+                </p>
+              ) : null}
+            </div>
+          </div>
+
+          <div className="border-t border-rule p-3">
+            <div className="flex items-end gap-2">
+              <textarea
+                value={input}
+                onChange={(event) => setInput(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" && !event.shiftKey) {
+                    event.preventDefault();
+                    void send(input);
+                  }
+                }}
+                rows={2}
+                placeholder="Ask, or say what changed…"
+                className="min-h-[46px] flex-1 resize-none border border-rule bg-sheet px-2.5 py-2 text-[13px] focus:border-ink/40 focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={startVoice}
+                aria-label="Dictate"
+                className={clsx(
+                  "flex size-9 shrink-0 items-center justify-center border",
+                  listening
+                    ? "border-accent bg-accent-soft text-accent"
+                    : "border-rule text-muted",
+                )}
+              >
+                <Mic size={15} />
+              </button>
+              <button
+                type="button"
+                onClick={() => void send(input)}
+                disabled={busy || !input.trim()}
+                aria-label="Send"
+                className="flex size-9 shrink-0 items-center justify-center bg-ink text-sheet disabled:opacity-40"
+              >
+                <Send size={15} />
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+    </>
+  );
+}

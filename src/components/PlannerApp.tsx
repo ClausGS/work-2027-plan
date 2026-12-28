@@ -11,6 +11,7 @@ import { OkrView } from "./OkrView";
 import { DepartmentsPage } from "./Departments";
 import { CompanyObjectivesPage } from "./CompanyObjectives";
 import { DashboardView } from "./DashboardView";
+import { Assistant } from "./Assistant";
 import { DetailDrawer } from "./DetailDrawer";
 import { AddDialog } from "./AddDialog";
 import { LoginGate } from "./LoginGate";
@@ -234,6 +235,7 @@ export function PlannerApp() {
           kind={addKind}
           onClose={() => setAddKind(null)}
         />
+        <Assistant />
       </>
     );
   }
@@ -312,6 +314,7 @@ export function PlannerApp() {
         kind={addKind}
         onClose={() => setAddKind(null)}
       />
+      <Assistant />
     </div>
   );
 }
