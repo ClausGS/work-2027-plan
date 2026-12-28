@@ -21,7 +21,11 @@ const suggestions = [
   "Which departments haven't updated this quarter?",
 ];
 
-export function Assistant() {
+export function Assistant({
+  variant = "overlay",
+}: {
+  variant?: "overlay" | "sidebar";
+}) {
   const passcode = usePlan((state) => state.passcode);
   const activeDepartment = usePlan((state) => state.activeDepartment);
   const update = usePlan((state) => state.update);
@@ -304,7 +308,13 @@ export function Assistant() {
       ) : null}
 
       {open ? (
-        <div className="fixed inset-0 z-[80] flex flex-col bg-sheet md:inset-auto md:right-4 md:bottom-4 md:h-[640px] md:w-[430px] md:rounded-[6px] md:border md:border-rule md:shadow-[0_24px_60px_rgba(21,24,26,0.28)]">
+        <div
+          className={
+            variant === "sidebar"
+              ? "flex h-full w-[400px] shrink-0 flex-col border-l border-rule bg-sheet xl:w-[440px]"
+              : "fixed inset-0 z-[80] flex flex-col bg-sheet md:inset-auto md:right-4 md:bottom-4 md:h-[640px] md:w-[430px] md:rounded-[6px] md:border md:border-rule md:shadow-[0_24px_60px_rgba(21,24,26,0.28)]"
+          }
+        >
           <div className="flex items-center gap-2 border-b border-rule px-4 py-3">
             <Sparkles size={15} />
             <span className="text-[13.5px] font-semibold">Assistant</span>

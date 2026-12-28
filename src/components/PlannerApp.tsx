@@ -304,6 +304,8 @@ export function PlannerApp() {
             <CompanyObjectivesPage onClose={() => setView("okrs")} />
           ) : null}
         </main>
+
+        <Assistant variant="sidebar" />
       </div>
 
       <DetailDrawer
@@ -314,7 +316,6 @@ export function PlannerApp() {
         kind={addKind}
         onClose={() => setAddKind(null)}
       />
-      <Assistant />
     </div>
   );
 }
