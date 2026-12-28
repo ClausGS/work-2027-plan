@@ -34,6 +34,7 @@ export function Assistant({
   const [proposals, setProposals] = useState<Proposal[]>([]);
   const [applied, setApplied] = useState<string[]>([]);
   const [input, setInput] = useState("");
+  const [options, setOptions] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [listening, setListening] = useState(false);
@@ -53,6 +54,7 @@ export function Assistant({
     setError(null);
     setBusy(true);
     setInput("");
+    setOptions([]);
     const next = [...messages, { role: "user" as const, content: clean }];
     setMessages(next);
 
@@ -85,12 +87,14 @@ export function Assistant({
       const data = (await response.json()) as {
         reply: string;
         proposals: Proposal[];
+        options?: string[];
       };
       setMessages((items) => [
         ...items,
         { role: "assistant", content: data.reply || "…" },
       ]);
       setProposals((items) => [...items, ...(data.proposals ?? [])]);
+      setOptions(data.options ?? []);
     } catch {
       setError("The assistant could not answer. Try again.");
     } finally {
@@ -390,6 +394,34 @@ export function Assistant({
                   {message.content}
                 </div>
               ))}
+
+              {options.length > 0 && !busy ? (
+                <div className="flex flex-wrap gap-1.5">
+                  {options.map((option) => (
+                    <button
+                      key={option}
+                      type="button"
+                      onClick={() => {
+                        setOptions([]);
+                        void send(option);
+                      }}
+                      className="border border-ink/30 bg-sheet px-3 py-1.5 text-[12.5px] font-medium hover:bg-paper"
+                    >
+                      {option}
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOptions([]);
+                      textareaRef.current?.focus();
+                    }}
+                    className="border border-rule px-3 py-1.5 text-[12.5px] text-muted hover:text-ink"
+                  >
+                    Other…
+                  </button>
+                </div>
+              ) : null}
 
               {proposals.map((proposal) => (
                 <div key={proposal.id} className="border border-rule bg-paper p-3">

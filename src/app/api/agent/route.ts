@@ -130,6 +130,27 @@ const tools = [
   {
     type: "function",
     function: {
+      name: "ask_user",
+      description:
+        "Ask the user to confirm or choose before you proceed. 2 to 4 short options; use Yes and No for a binary question. The user can also type or speak their own answer.",
+      parameters: {
+        type: "object",
+        properties: {
+          options: {
+            type: "array",
+            items: { type: "string" },
+            minItems: 2,
+            maxItems: 4,
+          },
+        },
+        required: ["options"],
+        additionalProperties: false,
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
       name: "get_okrs",
       description:
         "Read the plan: company objectives, department objectives and their key results. Optionally filter to one department id.",
@@ -561,6 +582,7 @@ export async function POST(request: Request) {
     "- Every change must be proposed with a write tool. The user confirms before anything is saved. Never say a change is done.",
     "- You may only propose changes for the caller's own department (or any department for admins).",
     "- Be concise and concrete. Use the exact objective, key result and initiative names.",
+    "- When you need a decision or confirmation, call ask_user with 2–4 short options instead of asking in prose. Use Yes and No for binary questions.",
     "- Never invent numbers. If a value is unknown, ask.",
     body.mode === "brief"
       ? "- The user asked for a briefing. Read the plan and the chosen quarter updates, then write a short executive summary: progress by company objective, what is off target or in review, cross-department links and who has not reported. No proposals unless the user asked for a change."
@@ -597,6 +619,19 @@ export async function POST(request: Request) {
           args = JSON.parse(call.function.arguments || "{}") as Args;
         } catch {
           args = {};
+        }
+
+        if (call.function.name === "ask_user") {
+          const options = Array.isArray(args.options)
+            ? args.options
+                .filter((value): value is string => typeof value === "string")
+                .slice(0, 4)
+            : [];
+          return json({
+            reply: message.content ?? "Which option should I use?",
+            proposals,
+            options,
+          });
         }
 
         let output: unknown;
