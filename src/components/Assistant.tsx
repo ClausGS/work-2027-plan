@@ -38,11 +38,14 @@ export function Assistant({
   const [error, setError] = useState<string | null>(null);
   const [listening, setListening] = useState(false);
   const [transcribing, setTranscribing] = useState(false);
+  const [secondsLeft, setSecondsLeft] = useState(60);
   const [quarter, setQuarter] = useState("1");
   const scrollRef = useRef<HTMLDivElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
   const timerRef = useRef<number | null>(null);
+  const countdownRef = useRef<number | null>(null);
 
   const send = async (text: string) => {
     const clean = text.trim();
@@ -193,6 +196,11 @@ export function Assistant({
       window.clearTimeout(timerRef.current);
       timerRef.current = null;
     }
+    if (countdownRef.current) {
+      window.clearInterval(countdownRef.current);
+      countdownRef.current = null;
+    }
+    setSecondsLeft(60);
   };
 
   const transcribeBlob = async (blob: Blob) => {
@@ -232,7 +240,8 @@ export function Assistant({
 
       const data = (await response.json()) as { text?: string };
       if (data.text) {
-        setInput((value) => `${value} ${data.text}`.trim());
+        setInput("");
+        void send(data.text);
       } else {
         setError("I could not hear anything. Try again.");
       }
@@ -272,7 +281,15 @@ export function Assistant({
       recorderRef.current = recorder;
       setError(null);
       setListening(true);
-      timerRef.current = window.setTimeout(() => stopRecording(), 55_000);
+      setSecondsLeft(60);
+
+      let remaining = 60;
+      countdownRef.current = window.setInterval(() => {
+        remaining -= 1;
+        setSecondsLeft(Math.max(remaining, 0));
+        if (remaining <= 0) stopRecording();
+      }, 1000);
+      timerRef.current = window.setTimeout(() => stopRecording(), 60_000);
     } catch {
       setError("Microphone permission denied. Allow the microphone for this site.");
     }
@@ -294,6 +311,14 @@ export function Assistant({
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight });
   }, [messages, proposals, busy]);
+
+  useEffect(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, 120)}px`;
+    el.style.overflowY = el.scrollHeight > 120 ? "auto" : "hidden";
+  }, [input]);
 
   return (
     <>
@@ -418,6 +443,7 @@ export function Assistant({
           <div className="border-t border-rule p-3">
             <div className="flex items-end gap-2">
               <textarea
+                ref={textareaRef}
                 value={input}
                 onChange={(event) => setInput(event.target.value)}
                 onKeyDown={(event) => {
@@ -426,9 +452,9 @@ export function Assistant({
                     void send(input);
                   }
                 }}
-                rows={2}
+                rows={1}
                 placeholder="Ask, or say what changed…"
-                className="min-h-[46px] flex-1 resize-none border border-rule bg-sheet px-2.5 py-2 text-[13px] focus:border-ink/40 focus:outline-none"
+                className="max-h-[120px] min-h-[46px] flex-1 resize-none overflow-hidden border border-rule bg-sheet px-2.5 py-2 text-[13px] leading-[20px] focus:border-ink/40 focus:outline-none"
               />
               <button
                 type="button"
@@ -459,11 +485,25 @@ export function Assistant({
               </button>
             </div>
             {listening ? (
-              <p className="mt-1.5 font-mono text-[10px] text-accent">
-                Recording — tap the microphone to stop
-              </p>
+              <div className="mt-2">
+                <div className="flex items-center gap-2 font-mono text-[11.5px] font-semibold text-accent">
+                  <span className="inline-block size-2 animate-pulse rounded-full bg-accent" />
+                  Recording — {secondsLeft}s left
+                </div>
+                <div className="mt-1 h-[3px] w-full bg-rule">
+                  <div
+                    className="h-full bg-accent transition-[width] duration-1000 ease-linear"
+                    style={{ width: `${(secondsLeft / 60) * 100}%` }}
+                  />
+                </div>
+                <p className="mt-1 font-mono text-[10px] text-muted">
+                  Tap the microphone to stop and send. It sends itself at zero.
+                </p>
+              </div>
             ) : transcribing ? (
-              <p className="mt-1.5 font-mono text-[10px] text-muted">Transcribing…</p>
+              <p className="mt-1.5 font-mono text-[10px] text-muted">
+                Transcribing and sending to the assistant…
+              </p>
             ) : null}
           </div>
         </div>
