@@ -18,6 +18,18 @@ function json(data: unknown, status = 200) {
 
 const READ_TOOLS = new Set(["get_okrs", "search_okrs", "get_updates"]);
 
+/** Safety net: if the model asks a yes/no question in prose, still offer buttons. */
+function fallbackOptions(reply: string): string[] {
+  const clean = reply.trim();
+  if (!clean.endsWith("?")) return [];
+  const text = clean.toLowerCase();
+  return /(would you like|shall i|should i|do you want|can i|may i|proceed|confirm|go ahead|create this|add this|make this|is that (ok|okay|fine)|sound good|okay to)/.test(
+    text,
+  )
+    ? ["Yes", "No"]
+    : [];
+}
+
 function text(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
 }
@@ -582,7 +594,7 @@ export async function POST(request: Request) {
     "- Every change must be proposed with a write tool. The user confirms before anything is saved. Never say a change is done.",
     "- You may only propose changes for the caller's own department (or any department for admins).",
     "- Be concise and concrete. Use the exact objective, key result and initiative names.",
-    "- When you need a decision or confirmation, call ask_user with 2–4 short options instead of asking in prose. Use Yes and No for binary questions.",
+    "- When you need a decision or confirmation, you MUST call ask_user with 2–4 short options instead of asking in prose. Use Yes and No for binary questions. If your message ends with a question mark, it must have come with ask_user.",
     "- Never invent numbers. If a value is unknown, ask.",
     body.mode === "brief"
       ? "- The user asked for a briefing. Read the plan and the chosen quarter updates, then write a short executive summary: progress by company objective, what is off target or in review, cross-department links and who has not reported. No proposals unless the user asked for a change."
@@ -610,7 +622,8 @@ export async function POST(request: Request) {
       messages.push(message);
 
       if (!message.tool_calls?.length) {
-        return json({ reply: message.content ?? "", proposals });
+        const reply = message.content ?? "";
+        return json({ reply, proposals, options: fallbackOptions(reply) });
       }
 
       for (const call of message.tool_calls) {
