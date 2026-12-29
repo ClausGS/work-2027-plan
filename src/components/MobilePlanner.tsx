@@ -83,8 +83,21 @@ const FIXED_LABEL: Record<FixedDate["kind"], string> = {
 
 function MobileSync() {
   const sync = usePlan((state) => state.sync);
+  const role = usePlan((state) => state.role);
+  const doc = usePlan((state) => state.doc);
+  const identity =
+    role?.kind === "admin"
+      ? "Admin"
+      : role
+        ? (doc.departments ?? []).find((item) => item.id === role.departmentId)?.name ??
+          "Department"
+        : "";
   const label =
-    sync === "saving" ? "Saving" : sync === "error" ? "Local only" : sync === "local" ? "Local" : "Saved";
+    sync === "saving"
+      ? `${identity} · saving`
+      : sync === "error"
+        ? `${identity} · offline`
+        : identity;
   const color =
     sync === "saving" ? "#A07329" : sync === "error" ? "#B0422A" : sync === "local" ? "#8A8F88" : "#5B7355";
 

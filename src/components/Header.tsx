@@ -22,6 +22,8 @@ export type AddKind = "action" | "milestone" | "fixed";
 function SyncBadge() {
   const sync = usePlan((state) => state.sync);
   const updatedAt = usePlan((state) => state.doc.updatedAt);
+  const role = usePlan((state) => state.role);
+  const doc = usePlan((state) => state.doc);
 
   const time = new Date(updatedAt).toLocaleTimeString([], {
     hour: "2-digit",
@@ -35,14 +37,18 @@ function SyncBadge() {
     error: { color: "#B0422A", label: "Local only" },
   }[sync];
 
+  const identity =
+    role?.kind === "admin"
+      ? "Admin"
+      : role
+        ? (doc.departments ?? []).find((item) => item.id === role.departmentId)?.name ??
+          "Department"
+        : "";
+
   return (
     <span
       className="hidden items-center gap-1.5 font-mono text-[10.5px] text-muted md:inline-flex"
-      title={
-        sync === "error"
-          ? "The server could not be reached. Changes are saved on this device."
-          : "Autosaves after every change"
-      }
+      title={`Signed in as ${identity} · ${config.label}`}
     >
       {sync === "saving" ? (
         <Loader2 size={11} className="animate-spin" />
@@ -52,7 +58,7 @@ function SyncBadge() {
           style={{ backgroundColor: config.color }}
         />
       )}
-      {config.label}
+      <span className="text-ink/80">{identity}</span>
     </span>
   );
 }
