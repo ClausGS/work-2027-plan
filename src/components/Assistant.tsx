@@ -71,7 +71,7 @@ export function Assistant({
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState<Message[]>([]);
   const [proposals, setProposals] = useState<Proposal[]>([]);
-  const [applied, setApplied] = useState<string[]>([]);
+  const [notice, setNotice] = useState<string | null>(null);
   const [input, setInput] = useState("");
   const [options, setOptions] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
@@ -86,6 +86,13 @@ export function Assistant({
   const chunksRef = useRef<Blob[]>([]);
   const timerRef = useRef<number | null>(null);
   const countdownRef = useRef<number | null>(null);
+  const noticeTimer = useRef<number | null>(null);
+
+  const flash = (text: string) => {
+    setNotice(text);
+    if (noticeTimer.current) window.clearTimeout(noticeTimer.current);
+    noticeTimer.current = window.setTimeout(() => setNotice(null), 3200);
+  };
 
   const send = async (text: string) => {
     const clean = text.trim();
@@ -94,9 +101,10 @@ export function Assistant({
     setBusy(true);
     setInput("");
     setOptions([]);
+    setNotice(null);
     // A pending proposal belongs to the previous turn. Sending a new message
-    // discards anything not yet applied, so old cards never pile up.
-    setProposals((items) => items.filter((item) => applied.includes(item.id)));
+    // discards anything not yet applied; applied cards are removed on click.
+    setProposals([]);
     // Drop the canned "I have prepared…" lines from history; they make the
     // model repeat the same proposal on the next turn.
     const history = messages.filter(
@@ -178,7 +186,8 @@ export function Assistant({
         const data = (await response.json()) as {
           item?: { aiReply?: string; title?: string };
         };
-        setApplied((items) => [...items, proposal.id]);
+        setProposals((items) => items.filter((item) => item.id !== proposal.id));
+        flash("Feedback sent");
         setMessages((items) => [
           ...items,
           {
@@ -303,7 +312,8 @@ export function Assistant({
         });
       }
     });
-    setApplied((items) => [...items, proposal.id]);
+    setProposals((items) => items.filter((item) => item.id !== proposal.id));
+    flash("Applied");
   };
 
   const stopRecording = () => {
@@ -559,32 +569,27 @@ export function Assistant({
                       </p>
                     </>
                   ) : null}
-                  {applied.includes(proposal.id) ? (
-                    <p className="mt-2 flex items-center gap-1.5 text-[11.5px] font-medium text-[#4F6B4A]">
-                      <Check size={13} /> Applied
-                    </p>
-                  ) : (
-                    <div className="mt-2 flex gap-2">
-                      <button
-                        type="button"
-                        onClick={() => void apply(proposal)}
-                        className="h-7 bg-ink px-3 text-[11.5px] font-medium text-sheet"
-                      >
-                        Apply
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setProposals((items) =>
-                            items.filter((item) => item.id !== proposal.id),
-                          )
-                        }
-                        className="h-7 border border-rule px-3 text-[11.5px] text-muted"
-                      >
-                        Discard
-                      </button>
-                    </div>
-                  )}
+                  <div className="mt-2 flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => void apply(proposal)}
+                      className="h-7 bg-ink px-3 text-[11.5px] font-medium text-sheet"
+                    >
+                      Apply
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setProposals((items) =>
+                          items.filter((item) => item.id !== proposal.id),
+                        );
+                        flash("Discarded");
+                      }}
+                      className="h-7 border border-rule px-3 text-[11.5px] text-muted"
+                    >
+                      Discard
+                    </button>
+                  </div>
                 </div>
               ))}
 
@@ -603,6 +608,11 @@ export function Assistant({
           </div>
 
           <div className="border-t border-rule p-3">
+            {notice ? (
+              <p className="mb-2 flex items-center gap-1.5 font-mono text-[10.5px] text-[#4F6B4A]">
+                <Check size={12} /> {notice}
+              </p>
+            ) : null}
             <div className="flex items-end gap-2">
               <textarea
                 ref={textareaRef}

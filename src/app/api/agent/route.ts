@@ -33,7 +33,7 @@ function fallbackOptions(reply: string): string[] {
   if (!clean) return [];
   const text = clean.toLowerCase();
   const asksForConfirmation =
-    /(would you like|want me to|shall i|should i|do you want|can i|may i|proceed|go ahead|let me know|tell me if|is that (ok|okay|fine)|sound good|okay to|please confirm|confirm (if|whether|that))/.test(
+    /(would you like|want me to|shall i|should i|do you want|can i|may i|proceed|go ahead|is that (ok|okay|fine)|sound good|okay to|please confirm|confirm (if|whether|that))/.test(
       text,
     );
   if (!asksForConfirmation) return [];
