@@ -406,7 +406,7 @@ export function OkrView() {
                     company objective
                   </span>
                   <h2
-                    className="min-w-0 truncate text-[20px] font-semibold tracking-[-0.02em]"
+                    className="min-w-0 break-words text-[20px] font-semibold tracking-[-0.02em]"
                     style={{ color: palette.deep }}
                   >
                     <Highlight
@@ -482,7 +482,7 @@ export function OkrView() {
                                   ? ` · ${departmentOf(doc, objective)?.name}`
                                   : ""}
                               </span>
-                              <span className="mt-0.5 block truncate text-[19px] font-semibold leading-tight tracking-[-0.02em]">
+                              <span className="mt-0.5 block break-words text-[19px] font-semibold leading-tight tracking-[-0.02em]">
                                 <Highlight
                                   text={objective.title || "Untitled objective"}
                                   needle={needle}
@@ -572,7 +572,7 @@ export function OkrView() {
                                         <span className="block font-mono text-[9.5px] uppercase tracking-[0.04em] text-muted">
                                           key result
                                         </span>
-                                        <span className="mt-0.5 block truncate text-[14.5px] font-semibold leading-snug">
+                                        <span className="mt-0.5 block break-words text-[14.5px] font-semibold leading-snug">
                                           <Highlight
                                             text={kr.title || "Untitled key result"}
                                             needle={needle}
