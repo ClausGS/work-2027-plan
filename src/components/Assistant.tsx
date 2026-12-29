@@ -12,6 +12,7 @@ type Proposal = {
   id: string;
   kind: string;
   summary: string;
+  detail?: string;
   args: Record<string, unknown>;
 };
 
@@ -548,6 +549,16 @@ export function Assistant({
                     proposed change
                   </p>
                   <p className="mt-1 text-[12.5px] leading-relaxed">{proposal.summary}</p>
+                  {proposal.detail ? (
+                    <>
+                      <p className="mt-2 font-mono text-[9px] uppercase tracking-[0.04em] text-muted/70">
+                        Text to save
+                      </p>
+                      <p className="mt-1 whitespace-pre-wrap border-l-2 border-rule pl-2.5 text-[12.5px] leading-relaxed text-muted">
+                        {proposal.detail}
+                      </p>
+                    </>
+                  ) : null}
                   {applied.includes(proposal.id) ? (
                     <p className="mt-2 flex items-center gap-1.5 text-[11.5px] font-medium text-[#4F6B4A]">
                       <Check size={13} /> Applied

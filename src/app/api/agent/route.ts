@@ -9,6 +9,7 @@ interface Proposal {
   id: string;
   kind: string;
   summary: string;
+  detail?: string;
   args: Args;
 }
 
@@ -483,6 +484,7 @@ function propose(
       kind: name,
       args: { objectiveId, krId, actionId, quarter, text: body },
       summary: `Q${quarter} update on "${target}"`,
+      detail: body,
     };
   }
 
