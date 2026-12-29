@@ -250,7 +250,7 @@ export function Assistant({
           if (kr) clear(kr);
         } else {
           clear(objective);
-          if (args.deep === true) {
+          if (Boolean(args.deep)) {
             objective.keyResults.forEach((kr) => {
               clear(kr);
               kr.actions.forEach(clear);
