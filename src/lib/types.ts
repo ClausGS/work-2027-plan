@@ -137,7 +137,7 @@ export type Selection =
   | { type: "milestone"; id: string }
   | { type: "fixed"; id: string };
 
-export type View = "timeline" | "okrs" | "dashboard" | "departments" | "company";
+export type View = "okrs" | "dashboard" | "departments" | "company";
 
 export type ZoomPreset = "year" | "quarter" | "month" | "week" | "fit" | "in" | "out";
 

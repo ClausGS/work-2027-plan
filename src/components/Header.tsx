@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Building2, Loader2, Menu, Settings, Target } from "lucide-react";
+import { Building2, Loader2, Settings, Target } from "lucide-react";
 import clsx from "clsx";
 import { usePlan } from "@/lib/store";
 import type { View } from "@/lib/types";
@@ -10,13 +10,9 @@ import { DepartmentSwitcher } from "./Departments";
 import { YearSwitcher } from "./YearSwitcher";
 import { FeedbackButton } from "./Feedback";
 
-const VIEWS: { id: View; label: string }[] = [
-  { id: "timeline", label: "Timeline" },
-  { id: "okrs", label: "OKRs" },
-];
+const VIEWS: { id: View; label: string }[] = [{ id: "okrs", label: "OKRs" }];
 
 const ADMIN_VIEWS: { id: View; label: string }[] = [
-  { id: "timeline", label: "Timeline" },
   { id: "okrs", label: "OKRs" },
   { id: "dashboard", label: "Dashboard" },
 ];
@@ -61,7 +57,7 @@ function SyncBadge() {
   );
 }
 
-export function Header({ onOpenSidebar }: { onOpenSidebar: () => void }) {
+export function Header() {
   const view = usePlan((state) => state.view);
   const setView = usePlan((state) => state.setView);
   const setActiveDepartment = usePlan((state) => state.setActiveDepartment);
@@ -73,10 +69,6 @@ export function Header({ onOpenSidebar }: { onOpenSidebar: () => void }) {
 
   return (
     <header className="flex h-14 shrink-0 items-center gap-2 border-b border-rule bg-sheet px-2.5 md:px-4">
-      <IconButton label="Open navigation" className="lg:hidden" onClick={onOpenSidebar}>
-        <Menu size={17} />
-      </IconButton>
-
       <div className="flex h-7 items-center justify-center rounded-[2px] bg-ink px-1.5 font-mono text-[10px] font-semibold tracking-[0.08em] text-sheet">
         OKR
       </div>

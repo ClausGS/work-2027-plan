@@ -1,12 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Loader2, PanelLeftOpen, TriangleAlert } from "lucide-react";
+import { Loader2, TriangleAlert } from "lucide-react";
 import { usePlan, DOC_KEY, PASS_KEY } from "@/lib/store";
 import { fetchRemote, pushRemote } from "@/lib/sync";
 import { Header, type AddKind } from "./Header";
-import { Sidebar } from "./Sidebar";
-import { Timeline } from "./Timeline";
 import { OkrView } from "./OkrView";
 import { DepartmentsPage } from "./Departments";
 import { CompanyObjectivesPage } from "./CompanyObjectives";
@@ -17,7 +15,6 @@ import { AddDialog } from "./AddDialog";
 import { LoginGate } from "./LoginGate";
 import { MobilePlanner } from "./MobilePlanner";
 import { useMediaQuery } from "@/lib/useMediaQuery";
-import { IconButton } from "./ui";
 
 function Splash() {
   return (
@@ -38,10 +35,6 @@ export function PlannerApp() {
   const passcode = usePlan((state) => state.passcode);
   const sync = usePlan((state) => state.sync);
   const dirty = usePlan((state) => state.dirty);
-  const sidebarOpen = usePlan((state) => state.sidebarOpen);
-  const sidebarCollapsed = usePlan((state) => state.sidebarCollapsed);
-  const setSidebarOpen = usePlan((state) => state.setSidebarOpen);
-  const setSidebarCollapsed = usePlan((state) => state.setSidebarCollapsed);
   const selection = usePlan((state) => state.selection);
   const setView = usePlan((state) => state.setView);
 
@@ -242,7 +235,7 @@ export function PlannerApp() {
 
   return (
     <div className="flex h-full flex-col bg-paper">
-      <Header onOpenSidebar={() => setSidebarOpen(true)} />
+      <Header />
 
       {sync === "error" ? (
         <div className="flex items-center gap-2 border-b border-rule bg-paper px-4 py-1.5 text-[11px] text-muted">
@@ -259,42 +252,7 @@ export function PlannerApp() {
       ) : null}
 
       <div className="flex min-h-0 flex-1">
-        {view === "timeline" ? (
-          <div className="hidden lg:flex">
-            {sidebarCollapsed ? (
-              <div className="flex w-11 shrink-0 flex-col items-center border-r border-rule bg-sheet py-2">
-                <IconButton
-                  label="Show sidebar"
-                  onClick={() => setSidebarCollapsed(false)}
-                  className="border-rule bg-paper/50"
-                >
-                  <PanelLeftOpen size={16} />
-                </IconButton>
-              </div>
-            ) : (
-              <Sidebar onCollapse={() => setSidebarCollapsed(true)} />
-            )}
-          </div>
-        ) : null}
-
-        {sidebarOpen ? (
-          <div className="fixed inset-0 z-50 flex lg:hidden">
-            <div
-              className="absolute inset-0 bg-ink/25"
-              onClick={() => setSidebarOpen(false)}
-              aria-hidden
-            />
-            <div className="relative z-10 h-full">
-              <Sidebar
-                onNavigate={() => setSidebarOpen(false)}
-                onClose={() => setSidebarOpen(false)}
-              />
-            </div>
-          </div>
-        ) : null}
-
         <main className="min-w-0 flex-1">
-          {view === "timeline" ? <Timeline /> : null}
           {view === "okrs" ? <OkrView /> : null}
           {view === "dashboard" ? <DashboardView /> : null}
           {view === "departments" ? (

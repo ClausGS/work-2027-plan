@@ -26,8 +26,7 @@ interface PlanStore {
   dirty: boolean;
   view: View;
   selection: Selection | null;
-  sidebarOpen: boolean;
-  sidebarCollapsed: boolean;
+
   scrollTarget: string | null;
   zoomRequest: ZoomRequest | null;
   collapsed: string[];
@@ -46,8 +45,7 @@ interface PlanStore {
   setDirty: (value: boolean) => void;
   setView: (view: View) => void;
   select: (selection: Selection | null) => void;
-  setSidebarOpen: (open: boolean) => void;
-  setSidebarCollapsed: (collapsed: boolean) => void;
+
   jumpTo: (date: string, selection?: Selection) => void;
   clearScrollTarget: () => void;
   requestZoom: (preset: ZoomPreset) => void;
@@ -73,8 +71,7 @@ export const usePlan = create<PlanStore>((set) => ({
   dirty: false,
   view: "okrs",
   selection: null,
-  sidebarOpen: false,
-  sidebarCollapsed: false,
+
   scrollTarget: null,
   zoomRequest: null,
   collapsed: [],
@@ -104,16 +101,8 @@ export const usePlan = create<PlanStore>((set) => ({
   setServerUpdatedAt: (serverUpdatedAt) => set({ serverUpdatedAt }),
   setSync: (sync) => set({ sync }),
   setDirty: (dirty) => set({ dirty }),
-  setView: (view) =>
-    set({
-      view,
-      selection: null,
-      sidebarOpen: false,
-      sidebarCollapsed: view === "timeline",
-    }),
+  setView: (view) => set({ view, selection: null }),
   select: (selection) => set({ selection }),
-  setSidebarOpen: (sidebarOpen) => set({ sidebarOpen }),
-  setSidebarCollapsed: (sidebarCollapsed) => set({ sidebarCollapsed }),
 
   jumpTo: (date, selection) =>
     set((state) => ({
