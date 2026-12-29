@@ -39,7 +39,7 @@ export async function POST(request: Request) {
     const live = await readPlan(index.liveYear);
     const role = resolveRole(request, live);
     if (!role) return json({ error: "unauthorised" }, 401);
-    if (role.kind !== "admin") return json({ error: "admin only" }, 403);
+    if (role.kind === "department") return json({ error: "admin only" }, 403);
 
     if (body.action === "make-live") {
       const year = Number(body.year);

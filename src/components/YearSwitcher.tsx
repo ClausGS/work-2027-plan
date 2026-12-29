@@ -15,7 +15,7 @@ export function YearSwitcher() {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
 
-  const isAdmin = role?.kind === "admin";
+  const isAdmin = role?.kind === "admin" || role?.kind === "ceo";
 
   if (!isAdmin) {
     return (

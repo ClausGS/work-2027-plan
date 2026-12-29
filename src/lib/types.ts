@@ -36,6 +36,8 @@ export interface Department {
   owner?: string;
   /** Passcode that unlocks this department in edit mode. */
   code?: string;
+  /** The CEO department owns the company objectives. */
+  ceo?: boolean;
   /** Company objectives this department has added to its own list. */
   companyIds?: string[];
 }

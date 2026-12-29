@@ -73,7 +73,7 @@ export async function PUT(request: Request) {
       return json({ error: "this year is a reference" }, 403);
     }
     if (!current) return json({ error: "invalid plan" }, 400);
-    if (!withinScope(current, body.doc, role.departmentId)) {
+    if (!withinScope(current, body.doc, role)) {
       return json({ error: "outside your department" }, 403);
     }
   }

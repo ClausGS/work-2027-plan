@@ -51,11 +51,14 @@ function findObjective(doc: PlanDoc, id: string) {
   return doc.objectives.find((item) => item.id === id);
 }
 
-type Role = { kind: "admin" } | { kind: "department"; departmentId: string };
+type Role =
+  | { kind: "admin" }
+  | { kind: "ceo"; departmentId: string }
+  | { kind: "department"; departmentId: string };
 
 function canWrite(role: Role, objective?: { departmentId?: string }) {
   if (!objective) return false;
-  if (role.kind === "admin") return true;
+  if (role.kind === "admin" || role.kind === "ceo") return true;
   return objective.departmentId === role.departmentId;
 }
 
@@ -620,8 +623,12 @@ export async function POST(request: Request) {
     `You are the assistant inside a 2027 OKR planner. Today is ${new Date().toISOString().slice(0, 10)}.`,
     "PLAN SNAPSHOT (this is the current live plan; use it as ground truth):",
     snapshot,
-    `The live plan year is ${doc.year}. You are talking to a ${
-      role.kind === "admin" ? "administrator who can edit every department" : "department owner"
+    `The live plan year is ${doc.year}. You are talking to ${
+      role.kind === "admin"
+        ? "an administrator: they can edit every department but not the company objectives"
+        : role.kind === "ceo"
+          ? "the CEO: they own the company objectives and can edit every department"
+          : "a department owner"
     }.`,
     departmentId
       ? `The current department context is ${departmentId}.`

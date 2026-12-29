@@ -60,6 +60,7 @@ export async function writePlan(doc: PlanDoc) {
 
 export type Role =
   | { kind: "admin" }
+  | { kind: "ceo"; departmentId: string }
   | { kind: "department"; departmentId: string };
 
 export function resolveRole(request: Request, doc: PlanDoc | null): Role | null {
@@ -72,14 +73,32 @@ export function resolveRole(request: Request, doc: PlanDoc | null): Role | null 
   const department = (doc?.departments ?? []).find(
     (item) => item.code && item.code === given,
   );
-  return department ? { kind: "department", departmentId: department.id } : null;
+  if (!department) return null;
+  return department.ceo
+    ? { kind: "ceo", departmentId: department.id }
+    : { kind: "department", departmentId: department.id };
 }
 
 export function withinScope(
   current: PlanDoc,
   next: PlanDoc,
-  departmentId: string,
+  role: Role,
 ): boolean {
+  // The CEO owns the company objectives; admins own the department list.
+  if (role.kind === "admin") {
+    return (
+      JSON.stringify(current.companyObjectives ?? []) ===
+      JSON.stringify(next.companyObjectives ?? [])
+    );
+  }
+  if (role.kind === "ceo") {
+    return (
+      JSON.stringify(current.departments ?? []) ===
+      JSON.stringify(next.departments ?? [])
+    );
+  }
+
+  const departmentId = role.departmentId;
   const shared: (keyof PlanDoc)[] = [
     "version",
     "year",

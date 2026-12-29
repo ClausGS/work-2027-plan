@@ -138,6 +138,8 @@ export function CompanyObjectivesPage({ onClose }: { onClose?: () => void }) {
   const companies = usePlan((state) => state.doc.companyObjectives ?? []);
   const objectives = usePlan((state) => state.doc.objectives);
   const update = usePlan((state) => state.update);
+  const role = usePlan((state) => state.role);
+  const canEdit = role?.kind === "ceo";
   const [editing, setEditing] = useState<CompanyObjective | "new" | null>(null);
 
   return (
@@ -151,6 +153,7 @@ export function CompanyObjectivesPage({ onClose }: { onClose?: () => void }) {
             <p className="mt-2 max-w-[62ch] text-[12.5px] leading-relaxed text-muted">
               The company-wide outcomes set by the CEO. Every department objective rolls up
               to one of these, and each carries its own key results.
+              {canEdit ? null : " Read only — only the CEO department can change them."}
             </p>
           </div>
           {onClose ? (
@@ -186,24 +189,32 @@ export function CompanyObjectivesPage({ onClose }: { onClose?: () => void }) {
                           className="size-3 shrink-0 rounded-[2px]"
                           style={{ backgroundColor: palette.base }}
                         />
-                        <button
-                          type="button"
-                          onClick={() => setEditing(company)}
-                          className="min-w-0 flex-1 truncate text-left text-[14px] font-medium hover:text-ink/70"
-                        >
-                          {company.title}
-                        </button>
+                        {canEdit ? (
+                          <button
+                            type="button"
+                            onClick={() => setEditing(company)}
+                            className="min-w-0 flex-1 truncate text-left text-[14px] font-medium hover:text-ink/70"
+                          >
+                            {company.title}
+                          </button>
+                        ) : (
+                          <span className="min-w-0 flex-1 truncate text-[14px] font-medium">
+                            {company.title}
+                          </span>
+                        )}
                         <span className="shrink-0 font-mono text-[11px] text-muted">
                           {count} department {count === 1 ? "objective" : "objectives"}
                         </span>
-                        <button
-                          type="button"
-                          onClick={() => setEditing(company)}
-                          aria-label={`Edit ${company.title}`}
-                          className="shrink-0 p-1 text-muted/60 hover:text-ink"
-                        >
-                          <EllipsisVertical size={14} />
-                        </button>
+                        {canEdit ? (
+                          <button
+                            type="button"
+                            onClick={() => setEditing(company)}
+                            aria-label={`Edit ${company.title}`}
+                            className="shrink-0 p-1 text-muted/60 hover:text-ink"
+                          >
+                            <EllipsisVertical size={14} />
+                          </button>
+                        ) : null}
                       </div>
 
                       <div className="mt-1.5 space-y-1 pl-6">
@@ -214,6 +225,7 @@ export function CompanyObjectivesPage({ onClose }: { onClose?: () => void }) {
                             </span>
                             <input
                               value={kr.title}
+                              disabled={!canEdit}
                               aria-label={`Key result ${index + 1}`}
                               placeholder="The measure and the number"
                               onChange={(event) =>
@@ -229,46 +241,50 @@ export function CompanyObjectivesPage({ onClose }: { onClose?: () => void }) {
                               }
                               className="h-8 min-w-0 flex-1 border-b border-rule bg-transparent px-1 text-[12.5px] text-ink placeholder:text-muted/50 focus:border-ink/40 focus:outline-none"
                             />
-                            <button
-                              type="button"
-                              aria-label="Remove key result"
-                              onClick={() =>
-                                update((draft) => {
-                                  const item = (draft.companyObjectives ?? []).find(
-                                    (entry) => entry.id === company.id,
-                                  );
-                                  if (item) {
-                                    item.keyResults = (item.keyResults ?? []).filter(
-                                      (entry) => entry.id !== kr.id,
+                            {canEdit ? (
+                              <button
+                                type="button"
+                                aria-label="Remove key result"
+                                onClick={() =>
+                                  update((draft) => {
+                                    const item = (draft.companyObjectives ?? []).find(
+                                      (entry) => entry.id === company.id,
                                     );
-                                  }
-                                })
-                              }
-                              className="shrink-0 p-1 text-muted/60 hover:text-accent"
-                            >
-                              <X size={13} />
-                            </button>
+                                    if (item) {
+                                      item.keyResults = (item.keyResults ?? []).filter(
+                                        (entry) => entry.id !== kr.id,
+                                      );
+                                    }
+                                  })
+                                }
+                                className="shrink-0 p-1 text-muted/60 hover:text-accent"
+                              >
+                                <X size={13} />
+                              </button>
+                            ) : null}
                           </div>
                         ))}
-                        <button
-                          type="button"
-                          onClick={() =>
-                            update((draft) => {
-                              const item = (draft.companyObjectives ?? []).find(
-                                (entry) => entry.id === company.id,
-                              );
-                              if (!item) return;
-                              item.keyResults ??= [];
-                              item.keyResults.push({
-                                id: crypto.randomUUID(),
-                                title: "",
-                              });
-                            })
-                          }
-                          className="flex items-center gap-1 pt-0.5 text-[11.5px] text-muted hover:text-ink"
-                        >
-                          <Plus size={12} /> Add key result
-                        </button>
+                        {canEdit ? (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              update((draft) => {
+                                const item = (draft.companyObjectives ?? []).find(
+                                  (entry) => entry.id === company.id,
+                                );
+                                if (!item) return;
+                                item.keyResults ??= [];
+                                item.keyResults.push({
+                                  id: crypto.randomUUID(),
+                                  title: "",
+                                });
+                              })
+                            }
+                            className="flex items-center gap-1 pt-0.5 text-[11.5px] text-muted hover:text-ink"
+                          >
+                            <Plus size={12} /> Add key result
+                          </button>
+                        ) : null}
                       </div>
                     </div>
                   );
@@ -276,9 +292,11 @@ export function CompanyObjectivesPage({ onClose }: { onClose?: () => void }) {
               )}
             </div>
 
-            <Button type="button" onClick={() => setEditing("new")} className="mt-4">
-              <Plus size={14} /> Add company objective
-            </Button>
+            {canEdit ? (
+              <Button type="button" onClick={() => setEditing("new")} className="mt-4">
+                <Plus size={14} /> Add company objective
+              </Button>
+            ) : null}
           </>
         )}
       </div>

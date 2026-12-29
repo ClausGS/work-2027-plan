@@ -2,6 +2,7 @@ import type { Department, Objective, PlanDoc } from "./types";
 
 export type AuthRole =
   | { kind: "admin" }
+  | { kind: "ceo"; departmentId: string }
   | { kind: "department"; departmentId: string }
   | null;
 
@@ -26,7 +27,7 @@ export function canEditDepartment(
   departmentId?: string,
 ): boolean {
   if (!role) return false;
-  if (role.kind === "admin") return true;
+  if (role.kind === "admin" || role.kind === "ceo") return true;
   return Boolean(departmentId) && role.departmentId === departmentId;
 }
 

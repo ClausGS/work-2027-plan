@@ -451,6 +451,8 @@ function TreeView({
   const activeDepartment = usePlan((state) => state.activeDepartment);
   const update = usePlan((state) => state.update);
   const isAdmin = role?.kind === "admin";
+  const isCeo = role?.kind === "ceo";
+  const canManageCompany = isAdmin || isCeo;
   const today = todayIso();
   const [filter, setFilter] = useState<Filter>("all");
   const [query, setQuery] = useState("");
@@ -722,7 +724,7 @@ function TreeView({
                     </h2>
                   </div>
                 </button>
-                {editableCompany && isAdmin ? (
+                {editableCompany && canManageCompany ? (
                   <button
                     type="button"
                     onClick={() =>
@@ -941,7 +943,7 @@ function TreeView({
         </button>
       ) : null}
 
-      {isAdmin && !activeDepartment ? (
+      {isCeo && !activeDepartment ? (
         <button
           type="button"
           onClick={onAddCompany}

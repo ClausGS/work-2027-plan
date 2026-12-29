@@ -268,6 +268,8 @@ export function DepartmentSwitcher({
   const current = departments.find((department) => department.id === active);
   const text = current?.name ?? "All departments";
   const isAdmin = role?.kind === "admin";
+  const isCeo = role?.kind === "ceo";
+  const canManage = isAdmin || isCeo;
 
   const pick = (id: string | null) => {
     setActive(id);
@@ -301,7 +303,7 @@ export function DepartmentSwitcher({
             <p className="px-2 pb-1 pt-1 font-mono text-[10px] uppercase tracking-[0.04em] text-muted">
               View
             </p>
-            {isAdmin ? (
+            {canManage ? (
               <button
                 type="button"
                 onClick={() => pick(null)}
@@ -346,7 +348,7 @@ export function DepartmentSwitcher({
               </button>
             ) : null}
 
-            {isAdmin && onManageCompanies ? (
+            {canManage && onManageCompanies ? (
               <button
                 type="button"
                 onClick={() => {

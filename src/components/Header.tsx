@@ -67,6 +67,8 @@ export function Header({ onOpenSidebar }: { onOpenSidebar: () => void }) {
   const setActiveDepartment = usePlan((state) => state.setActiveDepartment);
   const role = usePlan((state) => state.role);
   const isAdmin = role?.kind === "admin";
+  const isCeo = role?.kind === "ceo";
+  const canManage = isAdmin || isCeo;
   const [gearOpen, setGearOpen] = useState(false);
 
   return (
@@ -86,12 +88,12 @@ export function Header({ onOpenSidebar }: { onOpenSidebar: () => void }) {
       </div>
 
       <nav className="ml-2 flex h-full items-stretch md:ml-5" aria-label="Views">
-        {(isAdmin ? ADMIN_VIEWS : VIEWS).map((item) => (
+        {(canManage ? ADMIN_VIEWS : VIEWS).map((item) => (
           <button
             key={item.id}
             type="button"
             onClick={() => {
-              if (item.id === "okrs" && isAdmin) setActiveDepartment(null);
+              if (item.id === "okrs" && canManage) setActiveDepartment(null);
               setView(item.id);
             }}
             aria-current={view === item.id ? "page" : undefined}
@@ -111,7 +113,7 @@ export function Header({ onOpenSidebar }: { onOpenSidebar: () => void }) {
         <FeedbackButton />
         <SyncBadge />
 
-        {isAdmin ? (
+        {canManage ? (
           <div className="relative">
             <IconButton
               label="Settings"
@@ -145,22 +147,24 @@ export function Header({ onOpenSidebar }: { onOpenSidebar: () => void }) {
                       </span>
                     </span>
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setGearOpen(false);
-                      setView("departments");
-                    }}
-                    className="flex w-full items-start gap-2.5 px-3 py-2 text-left hover:bg-paper"
-                  >
-                    <Building2 size={14} className="mt-0.5 text-muted" />
-                    <span>
-                      <span className="block text-[12.5px] font-medium">Departments</span>
-                      <span className="block text-[11px] text-muted">
-                        Owners, passcodes and who takes part
+                  {isAdmin ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setGearOpen(false);
+                        setView("departments");
+                      }}
+                      className="flex w-full items-start gap-2.5 px-3 py-2 text-left hover:bg-paper"
+                    >
+                      <Building2 size={14} className="mt-0.5 text-muted" />
+                      <span>
+                        <span className="block text-[12.5px] font-medium">Departments</span>
+                        <span className="block text-[11px] text-muted">
+                          Owners, passcodes and who takes part
+                        </span>
                       </span>
-                    </span>
-                  </button>
+                    </button>
+                  ) : null}
                 </div>
               </>
             ) : null}

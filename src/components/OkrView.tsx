@@ -80,7 +80,9 @@ export function OkrView() {
     keep: department?.companyIds,
   });
   const isAdmin = role?.kind === "admin";
-  const canAdd = isAdmin || canEditDepartment(role, activeDepartment ?? undefined);
+  const isCeo = role?.kind === "ceo";
+  const canManageCompany = isAdmin || isCeo;
+  const canAdd = canManageCompany || canEditDepartment(role, activeDepartment ?? undefined);
   const availableCompanies = (doc.companyObjectives ?? []).filter(
     (company) =>
       !(department?.companyIds ?? []).includes(company.id) &&
@@ -335,7 +337,7 @@ export function OkrView() {
 
         {groups.map(({ company, objectives }) => {
           const palette = COMPANY_COLORS[company.color];
-          const editableCompany = company.id !== "unassigned" && isAdmin;
+          const editableCompany = company.id !== "unassigned" && canManageCompany;
           const companyText = textOk(company.title);
           const companyObjectives = objectives
             .map((objective) => {
@@ -767,7 +769,7 @@ export function OkrView() {
           </button>
         ) : null}
 
-        {isAdmin && !activeDepartment && !searching ? (
+        {isCeo && !activeDepartment && !searching ? (
           <button
             type="button"
             onClick={() => setCompanyEditor("new")}
