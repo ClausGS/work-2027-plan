@@ -8,6 +8,7 @@ import type { View } from "@/lib/types";
 import { IconButton } from "./ui";
 import { DepartmentSwitcher } from "./Departments";
 import { YearSwitcher } from "./YearSwitcher";
+import { FeedbackButton } from "./Feedback";
 
 const VIEWS: { id: View; label: string }[] = [
   { id: "timeline", label: "Timeline" },
@@ -107,6 +108,7 @@ export function Header({ onOpenSidebar }: { onOpenSidebar: () => void }) {
       </nav>
 
       <div className="ml-auto flex items-center gap-2">
+        <FeedbackButton />
         <SyncBadge />
 
         {isAdmin ? (

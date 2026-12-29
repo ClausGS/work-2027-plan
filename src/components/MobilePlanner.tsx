@@ -28,6 +28,7 @@ import {
 } from "@/lib/colors";
 import { getCompanyGroups, objectivePalette } from "@/lib/companies";
 import { DepartmentSwitcher, DepartmentsPage } from "./Departments";
+import { FeedbackButton } from "./Feedback";
 import { CompanyObjectivesPage } from "./CompanyObjectives";
 import { YearSwitcher } from "./YearSwitcher";
 import {
@@ -1837,7 +1838,8 @@ export function MobilePlanner({ onAdd }: { onAdd: (kind: AddKind) => void }) {
               onManageCompanies={() => setManageCompanies(true)}
             />
           </div>
-          <div className="flex shrink-0 items-center gap-2.5">
+          <div className="flex shrink-0 items-center gap-2">
+            <FeedbackButton compact />
             <MobileSync />
           </div>
         </div>
