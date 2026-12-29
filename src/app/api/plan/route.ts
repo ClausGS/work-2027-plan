@@ -68,14 +68,12 @@ export async function PUT(request: Request) {
   if (!isPlan(body.doc)) return json({ error: "invalid plan" }, 400);
   if (body.doc.year !== year) return json({ error: "wrong year" }, 400);
 
-  if (role.kind === "department") {
-    if (year !== index.liveYear) {
-      return json({ error: "this year is a reference" }, 403);
-    }
-    if (!current) return json({ error: "invalid plan" }, 400);
-    if (!withinScope(current, body.doc, role)) {
-      return json({ error: "outside your department" }, 403);
-    }
+  if (role.kind === "department" && year !== index.liveYear) {
+    return json({ error: "this year is a reference" }, 403);
+  }
+  if (!current) return json({ error: "invalid plan" }, 400);
+  if (!withinScope(current, body.doc, role)) {
+    return json({ error: "outside your permissions" }, 403);
   }
 
   try {
