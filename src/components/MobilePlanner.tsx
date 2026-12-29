@@ -1912,7 +1912,7 @@ export function MobilePlanner({ onAdd }: { onAdd: (kind: AddKind) => void }) {
           />
         ) : null}
         {tab === "company" ? (
-          <CompanyObjectivesPage onClose={() => setTab("tree")} />
+          <CompanyObjectivesPage />
         ) : null}
         {tab === "dates" ? (
           <DatesView

@@ -282,7 +282,7 @@ export function PlannerApp() {
             <DepartmentsPage onClose={() => setView("okrs")} />
           ) : null}
           {view === "company" ? (
-            <CompanyObjectivesPage onClose={() => setView("okrs")} />
+            <CompanyObjectivesPage />
           ) : null}
         </main>
 

@@ -144,7 +144,7 @@ export function CompanyObjectivesPage({ onClose }: { onClose?: () => void }) {
 
   return (
     <div className="h-full overflow-y-auto bg-paper">
-      <div className="mx-auto max-w-[820px] px-4 py-6 md:px-8 md:py-9">
+      <div className="mx-auto max-w-[1240px] px-5 py-7 md:px-8 md:py-9">
         <div className="flex items-start gap-3 border-b border-ink/20 pb-4">
           <div className="min-w-0">
             <h1 className="text-[24px] font-semibold leading-none tracking-[-0.03em]">
@@ -172,7 +172,7 @@ export function CompanyObjectivesPage({ onClose }: { onClose?: () => void }) {
           <CompanyForm company={editing} onClose={() => setEditing(null)} />
         ) : (
           <>
-            <div className="mt-5 divide-y divide-rule/70 border-y border-rule/70">
+            <div className="mt-5 space-y-5">
               {companies.length === 0 ? (
                 <p className="py-3 text-[12.5px] text-muted">No company objectives yet.</p>
               ) : (
@@ -183,26 +183,42 @@ export function CompanyObjectivesPage({ onClose }: { onClose?: () => void }) {
                   const palette = COMPANY_COLORS[company.color];
                   const keyResults = company.keyResults ?? [];
                   return (
-                    <div key={company.id} className="py-3">
-                      <div className="flex items-center gap-3">
+                    <section
+                      key={company.id}
+                      className="border-l-[6px]"
+                      style={{ borderColor: palette.base }}
+                    >
+                      <div
+                        className="flex items-center gap-2 px-4 py-2.5"
+                        style={{ backgroundColor: palette.soft }}
+                      >
                         <span
-                          className="size-3 shrink-0 rounded-[2px]"
-                          style={{ backgroundColor: palette.base }}
-                        />
+                          className="shrink-0 font-mono text-[9.5px] font-medium uppercase tracking-[0.04em]"
+                          style={{ color: palette.deep }}
+                        >
+                          company objective
+                        </span>
                         {canEdit ? (
                           <button
                             type="button"
                             onClick={() => setEditing(company)}
-                            className="min-w-0 flex-1 break-words text-left text-[14px] font-medium hover:text-ink/70"
+                            className="min-w-0 flex-1 break-words text-left text-[20px] font-semibold tracking-[-0.02em] hover:opacity-80"
+                            style={{ color: palette.deep }}
                           >
                             {company.title}
                           </button>
                         ) : (
-                          <span className="min-w-0 flex-1 break-words text-[14px] font-medium">
+                          <h2
+                            className="min-w-0 flex-1 break-words text-[20px] font-semibold tracking-[-0.02em]"
+                            style={{ color: palette.deep }}
+                          >
                             {company.title}
-                          </span>
+                          </h2>
                         )}
-                        <span className="shrink-0 font-mono text-[11px] text-muted">
+                        <span
+                          className="ml-auto shrink-0 font-mono text-[10.5px]"
+                          style={{ color: palette.deep }}
+                        >
                           {count} department {count === 1 ? "objective" : "objectives"}
                         </span>
                         {canEdit ? (
@@ -210,90 +226,164 @@ export function CompanyObjectivesPage({ onClose }: { onClose?: () => void }) {
                             type="button"
                             onClick={() => setEditing(company)}
                             aria-label={`Edit ${company.title}`}
-                            className="shrink-0 p-1 text-muted/60 hover:text-ink"
+                            className="shrink-0 p-1 hover:opacity-70"
+                            style={{ color: palette.deep }}
                           >
                             <EllipsisVertical size={14} />
                           </button>
                         ) : null}
                       </div>
 
-                      <div className="mt-1.5 space-y-1 pl-6">
-                        {keyResults.map((kr, index) => (
-                          <div key={kr.id} className="flex items-center gap-1.5">
-                            <span className="w-3 shrink-0 font-mono text-[10px] text-muted">
-                              {index + 1}
-                            </span>
-                            {canEdit ? (
-                              <input
-                                value={kr.title}
-                                aria-label={`Key result ${index + 1}`}
-                                placeholder="The measure and the number"
-                                onChange={(event) =>
-                                  update((draft) => {
-                                    const item = (draft.companyObjectives ?? []).find(
-                                      (entry) => entry.id === company.id,
-                                    );
-                                    const target = item?.keyResults?.find(
-                                      (entry) => entry.id === kr.id,
-                                    );
-                                    if (target) target.title = event.target.value;
-                                  })
-                                }
-                                className="h-8 min-w-0 flex-1 border-b border-rule bg-transparent px-1 text-[12.5px] text-ink placeholder:text-muted/50 focus:border-ink/40 focus:outline-none"
-                              />
-                            ) : (
-                              <p className="min-w-0 flex-1 border-b border-rule px-1 py-1.5 text-[12.5px] leading-relaxed">
-                                {kr.title || (
-                                  <span className="text-muted/50">No measure yet</span>
-                                )}
+                      <div className="grid border-t border-rule/60 md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+                        <div className="px-4 py-3">
+                          <p className="font-mono text-[9px] uppercase tracking-[0.04em] text-muted">
+                            key results
+                          </p>
+                          <div className="mt-1 divide-y divide-rule/50">
+                            {keyResults.map((kr, index) => (
+                              <div key={kr.id} className="py-2">
+                                <div className="flex items-start gap-2">
+                                  <span className="mt-1.5 w-3 shrink-0 font-mono text-[10px] text-muted">
+                                    {index + 1}
+                                  </span>
+                                  {canEdit ? (
+                                    <input
+                                      value={kr.title}
+                                      aria-label={`Key result ${index + 1}`}
+                                      placeholder="The measure and the number"
+                                      onChange={(event) =>
+                                        update((draft) => {
+                                          const item = (draft.companyObjectives ?? []).find(
+                                            (entry) => entry.id === company.id,
+                                          );
+                                          const target = item?.keyResults?.find(
+                                            (entry) => entry.id === kr.id,
+                                          );
+                                          if (target) target.title = event.target.value;
+                                        })
+                                      }
+                                      className="h-8 min-w-0 flex-1 border-b border-rule bg-transparent px-1 text-[14.5px] font-semibold text-ink placeholder:font-normal placeholder:text-muted/50 focus:border-ink/40 focus:outline-none"
+                                    />
+                                  ) : (
+                                    <p className="min-w-0 flex-1 px-1 py-1 text-[14.5px] font-semibold leading-snug">
+                                      {kr.title || (
+                                        <span className="font-normal text-muted/50">
+                                          No measure yet
+                                        </span>
+                                      )}
+                                    </p>
+                                  )}
+                                  {canEdit ? (
+                                    <button
+                                      type="button"
+                                      aria-label="Remove key result"
+                                      onClick={() =>
+                                        update((draft) => {
+                                          const item = (draft.companyObjectives ?? []).find(
+                                            (entry) => entry.id === company.id,
+                                          );
+                                          if (item) {
+                                            item.keyResults = (
+                                              item.keyResults ?? []
+                                            ).filter((entry) => entry.id !== kr.id);
+                                          }
+                                        })
+                                      }
+                                      className="shrink-0 p-1 text-muted/60 hover:text-accent"
+                                    >
+                                      <X size={13} />
+                                    </button>
+                                  ) : null}
+                                </div>
+                                <div className="pl-5">
+                                  {canEdit ? (
+                                    <textarea
+                                      rows={1}
+                                      value={kr.description ?? ""}
+                                      aria-label={`Description for key result ${index + 1}`}
+                                      placeholder="Add a comment about this key result"
+                                      onChange={(event) =>
+                                        update((draft) => {
+                                          const item = (draft.companyObjectives ?? []).find(
+                                            (entry) => entry.id === company.id,
+                                          );
+                                          const target = item?.keyResults?.find(
+                                            (entry) => entry.id === kr.id,
+                                          );
+                                          if (target) target.description = event.target.value;
+                                        })
+                                      }
+                                      className="mt-1 w-full resize-y border-b border-rule/40 bg-transparent px-1 py-1 text-[12px] leading-relaxed text-muted placeholder:text-muted/40 focus:border-ink/30 focus:outline-none"
+                                    />
+                                  ) : kr.description ? (
+                                    <p className="mt-1 whitespace-pre-wrap px-1 text-[12px] leading-relaxed text-muted">
+                                      {kr.description}
+                                    </p>
+                                  ) : null}
+                                </div>
+                              </div>
+                            ))}
+                            {keyResults.length === 0 ? (
+                              <p className="py-2 text-[12.5px] text-muted">
+                                No key results yet.
                               </p>
-                            )}
-                            {canEdit ? (
-                              <button
-                                type="button"
-                                aria-label="Remove key result"
-                                onClick={() =>
-                                  update((draft) => {
-                                    const item = (draft.companyObjectives ?? []).find(
-                                      (entry) => entry.id === company.id,
-                                    );
-                                    if (item) {
-                                      item.keyResults = (item.keyResults ?? []).filter(
-                                        (entry) => entry.id !== kr.id,
-                                      );
-                                    }
-                                  })
-                                }
-                                className="shrink-0 p-1 text-muted/60 hover:text-accent"
-                              >
-                                <X size={13} />
-                              </button>
                             ) : null}
                           </div>
-                        ))}
-                        {canEdit ? (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              update((draft) => {
-                                const item = (draft.companyObjectives ?? []).find(
-                                  (entry) => entry.id === company.id,
-                                );
-                                if (!item) return;
-                                item.keyResults ??= [];
-                                item.keyResults.push({
-                                  id: crypto.randomUUID(),
-                                  title: "",
-                                });
-                              })
-                            }
-                            className="flex items-center gap-1 pt-0.5 text-[11.5px] text-muted hover:text-ink"
-                          >
-                            <Plus size={12} /> Add key result
-                          </button>
-                        ) : null}
+                          {canEdit ? (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                update((draft) => {
+                                  const item = (draft.companyObjectives ?? []).find(
+                                    (entry) => entry.id === company.id,
+                                  );
+                                  if (!item) return;
+                                  item.keyResults ??= [];
+                                  item.keyResults.push({
+                                    id: crypto.randomUUID(),
+                                    title: "",
+                                  });
+                                })
+                              }
+                              className="flex items-center gap-1 pt-2 text-[11.5px] text-muted hover:text-ink"
+                            >
+                              <Plus size={12} /> Add key result
+                            </button>
+                          ) : null}
+                        </div>
+
+                        <div className="border-t border-rule/60 px-4 py-3 md:border-l md:border-t-0">
+                          <p className="font-mono text-[9px] uppercase tracking-[0.04em] text-muted">
+                            description
+                          </p>
+                          {canEdit ? (
+                            <textarea
+                              rows={6}
+                              value={company.description ?? ""}
+                              aria-label={`Description for ${company.title}`}
+                              placeholder="Why this matters, how it connects to the strategy, or what good looks like."
+                              onChange={(event) =>
+                                update((draft) => {
+                                  const item = (draft.companyObjectives ?? []).find(
+                                    (entry) => entry.id === company.id,
+                                  );
+                                  if (item) item.description = event.target.value;
+                                })
+                              }
+                              className="mt-1 w-full resize-y border border-rule bg-sheet px-2.5 py-2 text-[12.5px] leading-relaxed text-ink placeholder:text-muted/40 focus:border-ink/40 focus:outline-none"
+                            />
+                          ) : company.description ? (
+                            <p className="mt-1 whitespace-pre-wrap text-[12.5px] leading-relaxed text-muted">
+                              {company.description}
+                            </p>
+                          ) : (
+                            <p className="mt-1 text-[12px] text-muted/50">
+                              No description yet.
+                            </p>
+                          )}
+                        </div>
                       </div>
-                    </div>
+                    </section>
                   );
                 })
               )}

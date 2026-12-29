@@ -20,6 +20,8 @@ export type CompanyColor =
 export interface CompanyKeyResult {
   id: string;
   title: string;
+  /** Optional CEO note explaining or qualifying the measure. */
+  description?: string;
 }
 
 export interface CompanyObjective {
@@ -27,6 +29,8 @@ export interface CompanyObjective {
   title: string;
   color: CompanyColor;
   keyResults?: CompanyKeyResult[];
+  /** Optional CEO description of the objective. */
+  description?: string;
 }
 
 export interface Department {
