@@ -26,16 +26,17 @@ function proposalsReply(proposals: Proposal[]): string {
   } for you to review:\n\n${lines}`;
 }
 
-/** Safety net: if the model asks a yes/no question in prose, still offer buttons. */
+/** Safety net: if the model asks for confirmation in prose, still offer buttons. */
 function fallbackOptions(reply: string): string[] {
   const clean = reply.trim();
-  if (!clean.endsWith("?")) return [];
+  if (!clean) return [];
   const text = clean.toLowerCase();
-  return /(would you like|shall i|should i|do you want|can i|may i|proceed|confirm|go ahead|create this|add this|make this|is that (ok|okay|fine)|sound good|okay to)/.test(
-    text,
-  )
-    ? ["Yes", "No"]
-    : [];
+  const asksForConfirmation =
+    /(would you like|want me to|shall i|should i|do you want|can i|may i|proceed|confirm|go ahead|let me know|tell me if|is that (ok|okay|fine)|sound good|okay to)/.test(
+      text,
+    );
+  if (!asksForConfirmation) return [];
+  return ["Yes", "No"];
 }
 
 function text(value: unknown): string {
@@ -295,6 +296,26 @@ const tools = [
   {
     type: "function",
     function: {
+      name: "clear_updates",
+      description:
+        "Propose clearing quarterly update text. Omit krId and actionId and set deep true to clear the objective and every key result and initiative beneath it. Give krId (and actionId) to clear one item.",
+      parameters: {
+        type: "object",
+        properties: {
+          objectiveId: { type: "string" },
+          quarter: { type: "string", enum: ["1", "2", "3", "4"] },
+          krId: { type: "string" },
+          actionId: { type: "string" },
+          deep: { type: "boolean" },
+        },
+        required: ["objectiveId", "quarter"],
+        additionalProperties: false,
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
       name: "create_key_result",
       description: "Propose a new key result under a department objective.",
       parameters: {
@@ -462,6 +483,52 @@ function propose(
       kind: name,
       args: { objectiveId, krId, actionId, quarter, text: body },
       summary: `Q${quarter} update on "${target}"`,
+    };
+  }
+
+  if (name === "clear_updates") {
+    const denied = needObjective();
+    if (denied) return denied;
+    const quarter = text(args.quarter);
+    if (!["1", "2", "3", "4"].includes(quarter)) return { error: "invalid quarter" };
+    const krId = text(args.krId) || null;
+    const actionId = text(args.actionId) || null;
+    const kr = krId ? objective?.keyResults.find((item) => item.id === krId) : null;
+    if (krId && !kr) return { error: "key result not found" };
+    const action = actionId
+      ? kr?.actions.find((item) => item.id === actionId)
+      : null;
+    if (actionId && !action) return { error: "initiative not found" };
+
+    const hasText = (item: { updates?: Record<string, string> }) =>
+      Boolean(item.updates?.[quarter]?.trim());
+    const targets: { updates?: Record<string, string> }[] = [];
+    if (action) {
+      if (hasText(action)) targets.push(action);
+    } else if (kr) {
+      if (hasText(kr)) targets.push(kr);
+    } else if (objective) {
+      if (hasText(objective)) targets.push(objective);
+      if (args.deep === true) {
+        for (const item of objective.keyResults) {
+          if (hasText(item)) targets.push(item);
+          for (const child of item.actions) {
+            if (hasText(child)) targets.push(child);
+          }
+        }
+      }
+    }
+    if (targets.length === 0) return { error: `no Q${quarter} updates to clear` };
+
+    const target = action?.title ?? kr?.title ?? objective?.title;
+    return {
+      id: crypto.randomUUID(),
+      kind: name,
+      args: { objectiveId, quarter, krId, actionId, deep: args.deep === true },
+      summary:
+        targets.length === 1
+          ? `Clear Q${quarter} update on "${target}"`
+          : `Clear ${targets.length} Q${quarter} updates under "${target}"`,
     };
   }
 
@@ -638,6 +705,8 @@ export async function POST(request: Request) {
     "- Reading is unlimited. Use get_okrs, search_okrs and get_updates whenever you need facts.",
     "- The snapshot above lists every department objective, its key results and their initiatives. Never say an item is missing if it appears there.",
     "- Every change must be proposed with a write tool. The user confirms before anything is saved. Never say a change is done.",
+    "- Never write 'I prepared', 'I have cleared', 'I can' or 'I will' unless you called the matching write tool in this turn. If the request is clear, propose it; if it is ambiguous, call ask_user.",
+    "- To clear update text use clear_updates, never write_update. 'All updates under an objective' means deep: true.",
     "- You may only propose changes for the caller's own department (or any department for admins).",
     "- Be concise and concrete. Use the exact objective, key result and initiative names.",
     "- When you need a decision or confirmation, you MUST call ask_user with 2–4 short options instead of asking in prose. Use Yes and No for binary questions. If your message ends with a question mark, it must have come with ask_user.",

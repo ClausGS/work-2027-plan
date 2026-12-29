@@ -234,6 +234,30 @@ export function Assistant({
           objective.updates[quarter as "1"] = text;
         }
       }
+      if (proposal.kind === "clear_updates" && objective) {
+        const quarter = String(args.quarter) as "1" | "2" | "3" | "4";
+        const clear = (item: { updates?: Partial<Record<"1" | "2" | "3" | "4", string>> }) => {
+          if (item.updates) delete item.updates[quarter];
+        };
+        if (args.actionId) {
+          const kr = objective.keyResults.find((item) =>
+            item.actions.some((action) => action.id === args.actionId),
+          );
+          const action = kr?.actions.find((item) => item.id === args.actionId);
+          if (action) clear(action);
+        } else if (args.krId) {
+          const kr = objective.keyResults.find((item) => item.id === args.krId);
+          if (kr) clear(kr);
+        } else {
+          clear(objective);
+          if (args.deep === true) {
+            objective.keyResults.forEach((kr) => {
+              clear(kr);
+              kr.actions.forEach(clear);
+            });
+          }
+        }
+      }
       if (proposal.kind === "create_key_result" && objective) {
         const start = typeof args.start === "number" ? args.start : null;
         const target = typeof args.target === "number" ? args.target : null;
