@@ -193,12 +193,12 @@ export function CompanyObjectivesPage({ onClose }: { onClose?: () => void }) {
                           <button
                             type="button"
                             onClick={() => setEditing(company)}
-                            className="min-w-0 flex-1 truncate text-left text-[14px] font-medium hover:text-ink/70"
+                            className="min-w-0 flex-1 break-words text-left text-[14px] font-medium hover:text-ink/70"
                           >
                             {company.title}
                           </button>
                         ) : (
-                          <span className="min-w-0 flex-1 truncate text-[14px] font-medium">
+                          <span className="min-w-0 flex-1 break-words text-[14px] font-medium">
                             {company.title}
                           </span>
                         )}
@@ -223,24 +223,31 @@ export function CompanyObjectivesPage({ onClose }: { onClose?: () => void }) {
                             <span className="w-3 shrink-0 font-mono text-[10px] text-muted">
                               {index + 1}
                             </span>
-                            <input
-                              value={kr.title}
-                              disabled={!canEdit}
-                              aria-label={`Key result ${index + 1}`}
-                              placeholder="The measure and the number"
-                              onChange={(event) =>
-                                update((draft) => {
-                                  const item = (draft.companyObjectives ?? []).find(
-                                    (entry) => entry.id === company.id,
-                                  );
-                                  const target = item?.keyResults?.find(
-                                    (entry) => entry.id === kr.id,
-                                  );
-                                  if (target) target.title = event.target.value;
-                                })
-                              }
-                              className="h-8 min-w-0 flex-1 border-b border-rule bg-transparent px-1 text-[12.5px] text-ink placeholder:text-muted/50 focus:border-ink/40 focus:outline-none"
-                            />
+                            {canEdit ? (
+                              <input
+                                value={kr.title}
+                                aria-label={`Key result ${index + 1}`}
+                                placeholder="The measure and the number"
+                                onChange={(event) =>
+                                  update((draft) => {
+                                    const item = (draft.companyObjectives ?? []).find(
+                                      (entry) => entry.id === company.id,
+                                    );
+                                    const target = item?.keyResults?.find(
+                                      (entry) => entry.id === kr.id,
+                                    );
+                                    if (target) target.title = event.target.value;
+                                  })
+                                }
+                                className="h-8 min-w-0 flex-1 border-b border-rule bg-transparent px-1 text-[12.5px] text-ink placeholder:text-muted/50 focus:border-ink/40 focus:outline-none"
+                              />
+                            ) : (
+                              <p className="min-w-0 flex-1 border-b border-rule px-1 py-1.5 text-[12.5px] leading-relaxed">
+                                {kr.title || (
+                                  <span className="text-muted/50">No measure yet</span>
+                                )}
+                              </p>
+                            )}
                             {canEdit ? (
                               <button
                                 type="button"
