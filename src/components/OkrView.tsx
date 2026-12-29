@@ -8,6 +8,7 @@ import {
   EllipsisVertical,
   Plus,
   Search,
+  Target,
   X,
 } from "lucide-react";
 import clsx from "clsx";
@@ -62,6 +63,7 @@ export function OkrView() {
   const role = usePlan((state) => state.role);
   const update = usePlan((state) => state.update);
   const select = usePlan((state) => state.select);
+  const setView = usePlan((state) => state.setView);
 
   const [closedCompanies, setClosedCompanies] = useState<string[]>([]);
   const [openObjectives, setOpenObjectives] = useState<string[]>([]);
@@ -838,6 +840,30 @@ export function OkrView() {
             <Plus size={13} /> New company objective
           </button>
         ) : null}
+
+        <button
+          type="button"
+          onClick={() => setView("company")}
+          className="mt-10 flex w-full items-start gap-3 border-t border-rule pt-4 text-left"
+        >
+          <Target size={16} className="mt-0.5 shrink-0 text-muted" />
+          <span className="min-w-0 flex-1">
+            <span className="block font-mono text-[9px] uppercase tracking-[0.04em] text-muted">
+              company strategy
+            </span>
+            <span className="mt-0.5 block text-[13px] font-medium">
+              See all company objectives
+            </span>
+            <span className="mt-0.5 block text-[11.5px] leading-relaxed text-muted">
+              {isCeo
+                ? "The CEO's objectives and key results"
+                : "The CEO's objectives and key results — read-only"}
+            </span>
+          </span>
+          <span aria-hidden className="shrink-0 text-muted">
+            →
+          </span>
+        </button>
       </div>
 
       {companyPicker ? (

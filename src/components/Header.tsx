@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Building2, Loader2, Settings, Target } from "lucide-react";
+import { Building2, Loader2, Settings } from "lucide-react";
 import clsx from "clsx";
 import { usePlan } from "@/lib/store";
 import type { View } from "@/lib/types";
@@ -10,10 +10,14 @@ import { DepartmentSwitcher } from "./Departments";
 import { YearSwitcher } from "./YearSwitcher";
 import { FeedbackButton } from "./Feedback";
 
-const VIEWS: { id: View; label: string }[] = [{ id: "okrs", label: "OKRs" }];
+const VIEWS: { id: View; label: string }[] = [
+  { id: "okrs", label: "OKRs" },
+  { id: "company", label: "Company" },
+];
 
 const ADMIN_VIEWS: { id: View; label: string }[] = [
   { id: "okrs", label: "OKRs" },
+  { id: "company", label: "Company" },
   { id: "dashboard", label: "Dashboard" },
 ];
 
@@ -111,7 +115,7 @@ export function Header() {
         <FeedbackButton />
         <SyncBadge />
 
-        {canManage ? (
+        {isAdmin ? (
           <div className="relative">
             <IconButton
               label="Settings"
@@ -131,38 +135,18 @@ export function Header() {
                     type="button"
                     onClick={() => {
                       setGearOpen(false);
-                      setView("company");
+                      setView("departments");
                     }}
                     className="flex w-full items-start gap-2.5 px-3 py-2 text-left hover:bg-paper"
                   >
-                    <Target size={14} className="mt-0.5 text-muted" />
+                    <Building2 size={14} className="mt-0.5 text-muted" />
                     <span>
-                      <span className="block text-[12.5px] font-medium">
-                        Company objectives
-                      </span>
+                      <span className="block text-[12.5px] font-medium">Departments</span>
                       <span className="block text-[11px] text-muted">
-                        The CEO&apos;s objectives and key results
+                        Owners, passcodes and who takes part
                       </span>
                     </span>
                   </button>
-                  {isAdmin ? (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setGearOpen(false);
-                        setView("departments");
-                      }}
-                      className="flex w-full items-start gap-2.5 px-3 py-2 text-left hover:bg-paper"
-                    >
-                      <Building2 size={14} className="mt-0.5 text-muted" />
-                      <span>
-                        <span className="block text-[12.5px] font-medium">Departments</span>
-                        <span className="block text-[11px] text-muted">
-                          Owners, passcodes and who takes part
-                        </span>
-                      </span>
-                    </button>
-                  ) : null}
                 </div>
               </>
             ) : null}

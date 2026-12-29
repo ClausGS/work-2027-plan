@@ -13,6 +13,7 @@ import {
   Pencil,
   Plus,
   Search,
+  Target,
   X,
 } from "lucide-react";
 import clsx from "clsx";
@@ -69,7 +70,7 @@ import type { AddKind } from "./Header";
 import { AutoTextarea } from "./ui";
 
 type Entry = { action: Action; objective?: Objective; kr?: KeyResult };
-type Tab = "now" | "tree" | "dates";
+type Tab = "now" | "tree" | "company" | "dates";
 type Filter = "open" | "all" | "done";
 type ObjectiveEditTarget =
   | { type: "objective"; objectiveId: string }
@@ -1910,6 +1911,9 @@ export function MobilePlanner({ onAdd }: { onAdd: (kind: AddKind) => void }) {
             onAddAction={addAction}
           />
         ) : null}
+        {tab === "company" ? (
+          <CompanyObjectivesPage onClose={() => setTab("tree")} />
+        ) : null}
         {tab === "dates" ? (
           <DatesView
             doc={doc}
@@ -1930,6 +1934,7 @@ export function MobilePlanner({ onAdd }: { onAdd: (kind: AddKind) => void }) {
           [
             ["now", "Now", Compass],
             ["tree", "OKRs", ListTree],
+            ["company", "Company", Target],
             ["dates", "Dates", CalendarDays],
           ] as const
         ).map(([value, label, Icon]) => (
