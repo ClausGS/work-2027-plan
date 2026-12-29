@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Check,
   ChevronDown,
@@ -45,7 +45,14 @@ import {
   Field,
   inputClass,
 } from "./ui";
-import { QuarterlyEditor, QUARTER_KEYS, type QuarterKey } from "./QuarterUpdates";
+import {
+  QuarterlyEditor,
+  QUARTER_KEYS,
+  saveQuarterSelection,
+  storedQuarterSelection,
+  toggleQuarterSelection,
+  type QuarterKey,
+} from "./QuarterUpdates";
 
 type Filter = "all" | "open" | "done";
 
@@ -62,13 +69,21 @@ export function OkrView() {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
   const [showComments, setShowComments] = useState(false);
-  const [commentQuarter, setCommentQuarter] = useState<QuarterKey>("1");
+  const [commentQuarters, setCommentQuarters] = useState<QuarterKey[]>(storedQuarterSelection);
   const [editingUpdate, setEditingUpdate] = useState<string | null>(null);
   const [menu, setMenu] = useState<string | null>(null);
   const [companyEditor, setCompanyEditor] = useState<CompanyObjective | "new" | null>(null);
   const [objectiveEditor, setObjectiveEditor] = useState<string | null>(null);
   const [krEditor, setKrEditor] = useState<{ objectiveId: string; krId: string } | null>(null);
   const [companyPicker, setCompanyPicker] = useState(false);
+
+  useEffect(() => {
+    saveQuarterSelection(commentQuarters);
+  }, [commentQuarters]);
+
+  const toggleQuarter = (key: QuarterKey) => {
+    setCommentQuarters((keys) => toggleQuarterSelection(keys, key));
+  };
 
   const doc = useMemo(
     () => filterDocByDepartment(storedDoc, activeDepartment),
@@ -188,6 +203,7 @@ export function OkrView() {
     krId: string | null,
     actionId: string | null,
     text: string,
+    quarter: QuarterKey,
   ) => {
     update((draft) => {
       const objective = draft.objectives.find((item) => item.id === objectiveId);
@@ -196,8 +212,8 @@ export function OkrView() {
 
       if (!krId) {
         objective.updates ??= {};
-        if (value) objective.updates[commentQuarter] = text;
-        else delete objective.updates[commentQuarter];
+        if (value) objective.updates[quarter] = text;
+        else delete objective.updates[quarter];
         return;
       }
 
@@ -206,16 +222,16 @@ export function OkrView() {
 
       if (!actionId) {
         kr.updates ??= {};
-        if (value) kr.updates[commentQuarter] = text;
-        else delete kr.updates[commentQuarter];
+        if (value) kr.updates[quarter] = text;
+        else delete kr.updates[quarter];
         return;
       }
 
       const action = kr.actions.find((item) => item.id === actionId);
       if (!action) return;
       action.updates ??= {};
-      if (value) action.updates[commentQuarter] = text;
-      else delete action.updates[commentQuarter];
+      if (value) action.updates[quarter] = text;
+      else delete action.updates[quarter];
     });
     setEditingUpdate(null);
   };
@@ -322,10 +338,12 @@ export function OkrView() {
                   <button
                     key={key}
                     type="button"
-                    onClick={() => setCommentQuarter(key)}
+                    onClick={() => toggleQuarter(key)}
+                    aria-pressed={commentQuarters.includes(key)}
+                    title={`Show Q${key} updates`}
                     className={clsx(
                       "h-full rounded-[1px] px-2.5 font-mono text-[11px]",
-                      commentQuarter === key
+                      commentQuarters.includes(key)
                         ? "bg-ink text-sheet"
                         : "text-muted hover:text-ink",
                     )}
@@ -429,7 +447,8 @@ export function OkrView() {
                         status
                       </div>
                       <div className="border-l border-rule/40 px-4 py-1.5 font-mono text-[9px] uppercase tracking-[0.04em] text-muted">
-                        Q{commentQuarter} update
+                        {commentQuarters.map((quarter) => `Q${quarter}`).join(" · ")} update
+                        {commentQuarters.length > 1 ? "s" : ""}
                       </div>
                     </div>
                   ) : null}
@@ -499,14 +518,26 @@ export function OkrView() {
                             <div className="border-l border-rule/40" />
                           ) : null}
                           {showComments ? (
-                            <UpdateCell
-                              text={objective.updates?.[commentQuarter]}
-                              readOnly={!editable}
-                              editing={editingUpdate === `obj:${objective.id}`}
-                              onStart={() => setEditingUpdate(`obj:${objective.id}`)}
-                              onCancel={() => setEditingUpdate(null)}
-                              onSave={(text) => setUpdate(objective.id, null, null, text)}
-                            />
+                            <div className="min-w-0 divide-y divide-rule/30">
+                              {commentQuarters.map((quarter) => (
+                                <UpdateCell
+                                  key={quarter}
+                                  label={`Q${quarter}`}
+                                  text={objective.updates?.[quarter]}
+                                  readOnly={!editable}
+                                  editing={
+                                    editingUpdate === `obj:${objective.id}:${quarter}`
+                                  }
+                                  onStart={() =>
+                                    setEditingUpdate(`obj:${objective.id}:${quarter}`)
+                                  }
+                                  onCancel={() => setEditingUpdate(null)}
+                                  onSave={(text) =>
+                                    setUpdate(objective.id, null, null, text, quarter)
+                                  }
+                                />
+                              ))}
+                            </div>
                           ) : null}
                         </div>
 
@@ -589,18 +620,35 @@ export function OkrView() {
                                       <div className="border-l border-rule/40" />
                                     ) : null}
                                     {showComments ? (
-                                      <UpdateCell
-                                        text={kr.updates?.[commentQuarter]}
-                                        readOnly={!editable}
-                                        editing={editingUpdate === `kr:${kr.id}`}
-                                        onStart={() =>
-                                          setEditingUpdate(`kr:${kr.id}`)
-                                        }
-                                        onCancel={() => setEditingUpdate(null)}
-                                        onSave={(text) =>
-                                          setUpdate(objective.id, kr.id, null, text)
-                                        }
-                                      />
+                                      <div className="min-w-0 divide-y divide-rule/30">
+                                        {commentQuarters.map((quarter) => (
+                                          <UpdateCell
+                                            key={quarter}
+                                            label={`Q${quarter}`}
+                                            text={kr.updates?.[quarter]}
+                                            readOnly={!editable}
+                                            editing={
+                                              editingUpdate ===
+                                              `kr:${kr.id}:${quarter}`
+                                            }
+                                            onStart={() =>
+                                              setEditingUpdate(
+                                                `kr:${kr.id}:${quarter}`,
+                                              )
+                                            }
+                                            onCancel={() => setEditingUpdate(null)}
+                                            onSave={(text) =>
+                                              setUpdate(
+                                                objective.id,
+                                                kr.id,
+                                                null,
+                                                text,
+                                                quarter,
+                                              )
+                                            }
+                                          />
+                                        ))}
+                                      </div>
                                     ) : null}
                                   </div>
 
@@ -697,25 +745,37 @@ export function OkrView() {
                                             </div>
                                           ) : null}
                                           {showComments ? (
-                                            <UpdateCell
-                                              text={action.updates?.[commentQuarter]}
-                                              readOnly={!editable}
-                                              editing={
-                                                editingUpdate === `action:${action.id}`
-                                              }
-                                              onStart={() =>
-                                                setEditingUpdate(`action:${action.id}`)
-                                              }
-                                              onCancel={() => setEditingUpdate(null)}
-                                              onSave={(text) =>
-                                                setUpdate(
-                                                  objective.id,
-                                                  kr.id,
-                                                  action.id,
-                                                  text,
-                                                )
-                                              }
-                                            />
+                                            <div className="min-w-0 divide-y divide-rule/30">
+                                              {commentQuarters.map((quarter) => (
+                                                <UpdateCell
+                                                  key={quarter}
+                                                  label={`Q${quarter}`}
+                                                  text={action.updates?.[quarter]}
+                                                  readOnly={!editable}
+                                                  editing={
+                                                    editingUpdate ===
+                                                    `action:${action.id}:${quarter}`
+                                                  }
+                                                  onStart={() =>
+                                                    setEditingUpdate(
+                                                      `action:${action.id}:${quarter}`,
+                                                    )
+                                                  }
+                                                  onCancel={() =>
+                                                    setEditingUpdate(null)
+                                                  }
+                                                  onSave={(text) =>
+                                                    setUpdate(
+                                                      objective.id,
+                                                      kr.id,
+                                                      action.id,
+                                                      text,
+                                                      quarter,
+                                                    )
+                                                  }
+                                                />
+                                              ))}
+                                            </div>
                                           ) : null}
                                         </div>
                                       ))}
@@ -889,6 +949,7 @@ function StatusSelect({
 
 function UpdateCell({
   text,
+  label,
   readOnly,
   editing,
   onStart,
@@ -896,6 +957,7 @@ function UpdateCell({
   onSave,
 }: {
   text?: string;
+  label?: string;
   readOnly: boolean;
   editing: boolean;
   onStart: () => void;
@@ -922,6 +984,11 @@ function UpdateCell({
   if (editing) {
     return (
       <div className="border-l border-rule/40 bg-paper/40 px-3 py-2">
+        {label ? (
+          <p className="mb-1 font-mono text-[9px] uppercase tracking-[0.04em] text-muted/60">
+            {label} update
+          </p>
+        ) : null}
         <textarea
           autoFocus
           rows={4}
@@ -952,6 +1019,11 @@ function UpdateCell({
   if (readOnly) {
     return (
       <div className="border-l border-rule/40 px-4 py-2.5">
+        {label ? (
+          <p className="mb-1 font-mono text-[9px] uppercase tracking-[0.04em] text-muted/60">
+            {label} update
+          </p>
+        ) : null}
         {clean ? (
           <p className="whitespace-pre-wrap text-[12.5px] leading-relaxed">{clean}</p>
         ) : (
@@ -963,6 +1035,11 @@ function UpdateCell({
 
   return (
     <div className="border-l border-rule/40 px-4 py-2">
+      {label ? (
+        <p className="mb-1 font-mono text-[9px] uppercase tracking-[0.04em] text-muted/60">
+          {label} update
+        </p>
+      ) : null}
       <button
         type="button"
         onClick={start}

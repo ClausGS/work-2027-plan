@@ -7,6 +7,41 @@ import type { Action, KeyResult, Objective, QuarterUpdates } from "@/lib/types";
 export const QUARTER_KEYS = ["1", "2", "3", "4"] as const;
 export type QuarterKey = (typeof QUARTER_KEYS)[number];
 
+const QUARTERS_KEY = "w27:update-quarters";
+
+/** The quarter chips are a remembered multi-select; Q1 is the default. */
+export function storedQuarterSelection(): QuarterKey[] {
+  if (typeof window === "undefined") return ["1"];
+  try {
+    const raw = window.localStorage.getItem(QUARTERS_KEY);
+    const parsed: unknown = raw ? JSON.parse(raw) : null;
+    const keys = Array.isArray(parsed)
+      ? QUARTER_KEYS.filter((key) => parsed.includes(key))
+      : [];
+    return keys.length > 0 ? keys : ["1"];
+  } catch {
+    return ["1"];
+  }
+}
+
+export function saveQuarterSelection(keys: QuarterKey[]) {
+  try {
+    window.localStorage.setItem(QUARTERS_KEY, JSON.stringify(keys));
+  } catch {
+    // Storage can be unavailable in private modes; the selection still works.
+  }
+}
+
+export function toggleQuarterSelection(
+  keys: QuarterKey[],
+  key: QuarterKey,
+): QuarterKey[] {
+  if (keys.includes(key)) {
+    return keys.length === 1 ? keys : keys.filter((item) => item !== key);
+  }
+  return QUARTER_KEYS.filter((item) => item === key || keys.includes(item));
+}
+
 const fieldClass =
   "w-full rounded-[2px] border border-rule bg-sheet px-3 py-2 text-[12.5px] leading-relaxed text-ink placeholder:text-muted/40 focus:border-ink/40 focus:outline-none";
 

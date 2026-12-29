@@ -35,6 +35,9 @@ import {
   compileQuarter,
   QuarterlyEditor,
   QUARTER_KEYS,
+  saveQuarterSelection,
+  storedQuarterSelection,
+  toggleQuarterSelection,
   type QuarterKey,
 } from "./QuarterUpdates";
 import {
@@ -473,7 +476,16 @@ function TreeView({
   const [menu, setMenu] = useState<TreeMenuTarget | null>(null);
   const [companyPicker, setCompanyPicker] = useState(false);
   const [showUpdates, setShowUpdates] = useState(false);
-  const [updateQuarter, setUpdateQuarter] = useState<QuarterKey>("1");
+  const [updateQuarters, setUpdateQuarters] =
+    useState<QuarterKey[]>(storedQuarterSelection);
+
+  useEffect(() => {
+    saveQuarterSelection(updateQuarters);
+  }, [updateQuarters]);
+
+  const toggleUpdateQuarter = (key: QuarterKey) => {
+    setUpdateQuarters((keys) => toggleQuarterSelection(keys, key));
+  };
   const department = findDepartment(doc, activeDepartment ?? undefined);
   const needle = query.trim().toLowerCase();
   const filtering = filter !== "all" || Boolean(needle);
@@ -669,10 +681,11 @@ function TreeView({
                 <button
                   key={key}
                   type="button"
-                  onClick={() => setUpdateQuarter(key)}
+                  onClick={() => toggleUpdateQuarter(key)}
+                  aria-pressed={updateQuarters.includes(key)}
                   className={clsx(
                     "h-full rounded-[1px] px-2 font-mono text-[10.5px]",
-                    updateQuarter === key ? "bg-ink text-sheet" : "text-muted",
+                    updateQuarters.includes(key) ? "bg-ink text-sheet" : "text-muted",
                   )}
                 >
                   Q{key}
@@ -802,31 +815,35 @@ function TreeView({
                         </div>
 
                         {showUpdates ? (
-                          <div className="border-t border-rule/40 px-4 py-3 pl-9">
-                            {(() => {
-                              const rows = compileQuarter(objective, updateQuarter);
-                              if (rows.length === 0) {
-                                return (
-                                  <p className="text-[12px] text-muted">
-                                    No Q{updateQuarter} update from this department.
-                                  </p>
-                                );
-                              }
+                          <div className="space-y-4 border-t border-rule/40 px-4 py-3 pl-9">
+                            {updateQuarters.map((quarter) => {
+                              const rows = compileQuarter(objective, quarter);
                               return (
-                                <div className="space-y-2.5 border-l-2 border-rule pl-3">
-                                  {rows.map((row, index) => (
-                                    <div key={`${row.label}-${index}`}>
-                                      <p className="font-mono text-[9px] uppercase tracking-[0.04em] text-muted">
-                                        {row.label}
-                                      </p>
-                                      <p className="mt-0.5 whitespace-pre-wrap text-[12.5px] leading-relaxed">
-                                        {row.text}
-                                      </p>
+                                <div key={quarter}>
+                                  <p className="font-mono text-[9px] uppercase tracking-[0.04em] text-muted">
+                                    Q{quarter} updates
+                                  </p>
+                                  {rows.length === 0 ? (
+                                    <p className="mt-1 text-[12px] text-muted">
+                                      No Q{quarter} update from this department.
+                                    </p>
+                                  ) : (
+                                    <div className="mt-1.5 space-y-2.5 border-l-2 border-rule pl-3">
+                                      {rows.map((row, index) => (
+                                        <div key={`${row.label}-${index}`}>
+                                          <p className="font-mono text-[9px] uppercase tracking-[0.04em] text-muted">
+                                            {row.label}
+                                          </p>
+                                          <p className="mt-0.5 whitespace-pre-wrap text-[12.5px] leading-relaxed">
+                                            {row.text}
+                                          </p>
+                                        </div>
+                                      ))}
                                     </div>
-                                  ))}
+                                  )}
                                 </div>
                               );
-                            })()}
+                            })}
                           </div>
                         ) : null}
 
