@@ -331,6 +331,24 @@ const tools = [
   {
     type: "function",
     function: {
+      name: "submit_feedback",
+      description:
+        "Propose a feedback item: a problem with the app or an idea for a new feature. Use this whenever the user wants to report something.",
+      parameters: {
+        type: "object",
+        properties: {
+          kind: { type: "string", enum: ["problem", "idea"] },
+          title: { type: "string" },
+          details: { type: "string" },
+        },
+        required: ["kind", "title", "details"],
+        additionalProperties: false,
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
       name: "create_department_objective",
       description:
         "Propose a new department objective under a company objective. Only for the caller's own department unless admin.",
@@ -485,6 +503,19 @@ function propose(
     };
   }
 
+  if (name === "submit_feedback") {
+    const kind = text(args.kind) === "idea" ? "idea" : "problem";
+    const title = text(args.title);
+    const details = text(args.details);
+    if (!title || !details) return { error: "missing title or details" };
+    return {
+      id: crypto.randomUUID(),
+      kind: name,
+      args: { kind, title, details },
+      summary: `${kind === "idea" ? "Idea" : "Problem"}: ${title}`,
+    };
+  }
+
   if (name === "create_department_objective") {
     const companyId = text(args.companyId);
     const company = (doc.companyObjectives ?? []).find((item) => item.id === companyId);
@@ -604,6 +635,7 @@ export async function POST(request: Request) {
     "- Be concise and concrete. Use the exact objective, key result and initiative names.",
     "- When you need a decision or confirmation, you MUST call ask_user with 2–4 short options instead of asking in prose. Use Yes and No for binary questions. If your message ends with a question mark, it must have come with ask_user.",
     "- When you attach a change proposal, do not ask the user to confirm in text; the Apply button is the confirmation. Say what you prepared and stop.",
+    "- If the user wants to report a problem or suggest a feature, call submit_feedback with a short title and a clear description.",
     "- Format for scanning: a short lead line, a blank line, then the proposed title on its own line in **bold**, then any detail as '-' bullets. Keep paragraphs to two or three lines.",
     "- Never invent numbers. If a value is unknown, ask.",
     body.mode === "brief"

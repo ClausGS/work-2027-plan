@@ -140,8 +140,47 @@ export function Assistant({
     }
   };
 
-  const apply = (proposal: Proposal) => {
+  const apply = async (proposal: Proposal) => {
     const args = proposal.args as Record<string, string | number | null>;
+
+    if (proposal.kind === "submit_feedback") {
+      try {
+        const response = await fetch("/api/feedback", {
+          method: "POST",
+          headers: {
+            "x-plan-passcode": passcode ?? "",
+            "content-type": "application/json",
+          },
+          body: JSON.stringify({
+            kind: args.kind,
+            title: args.title,
+            details: args.details,
+            page: "assistant",
+          }),
+        });
+        if (!response.ok) {
+          setError("Could not send that feedback. Try again.");
+          return;
+        }
+        const data = (await response.json()) as {
+          item?: { aiReply?: string; title?: string };
+        };
+        setApplied((items) => [...items, proposal.id]);
+        setMessages((items) => [
+          ...items,
+          {
+            role: "assistant",
+            content:
+              data.item?.aiReply ??
+              `Feedback sent: "${data.item?.title ?? args.title}".`,
+          },
+        ]);
+      } catch {
+        setError("Could not send that feedback. Try again.");
+      }
+      return;
+    }
+
     update((draft) => {
       const objective = draft.objectives.find(
         (item) => item.id === args.objectiveId,
@@ -481,7 +520,7 @@ export function Assistant({
                     <div className="mt-2 flex gap-2">
                       <button
                         type="button"
-                        onClick={() => apply(proposal)}
+                        onClick={() => void apply(proposal)}
                         className="h-7 bg-ink px-3 text-[11.5px] font-medium text-sheet"
                       >
                         Apply
