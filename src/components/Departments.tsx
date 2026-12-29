@@ -303,16 +303,14 @@ export function DepartmentSwitcher({
             <p className="px-2 pb-1 pt-1 font-mono text-[10px] uppercase tracking-[0.04em] text-muted">
               View
             </p>
-            {canManage ? (
-              <button
-                type="button"
-                onClick={() => pick(null)}
-                className="flex w-full items-center gap-2 rounded-[2px] px-2 py-2 text-left hover:bg-paper"
-              >
-                <span className="flex-1 text-[14px]">All departments</span>
-                {active === null ? <Check size={14} /> : null}
-              </button>
-            ) : null}
+            <button
+              type="button"
+              onClick={() => pick(null)}
+              className="flex w-full items-center gap-2 rounded-[2px] px-2 py-2 text-left hover:bg-paper"
+            >
+              <span className="flex-1 text-[14px]">All departments</span>
+              {active === null ? <Check size={14} /> : null}
+            </button>
 
             {departments.map((department) => {
               const editable = canEditDepartment(role, department.id);
