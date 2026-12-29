@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  Building2,
   Check,
   ChevronDown,
   ChevronRight,
@@ -9,6 +10,7 @@ import {
   Plus,
   Search,
   Target,
+  Users,
   X,
 } from "lucide-react";
 import clsx from "clsx";
@@ -37,6 +39,7 @@ import type {
   Department,
   KeyResult,
   KeyResultHealth,
+  Objective,
   Status,
 } from "@/lib/types";
 import {
@@ -56,6 +59,29 @@ import {
 } from "./QuarterUpdates";
 
 type Filter = "all" | "open" | "done";
+type Grouping = "company" | "department";
+
+const DEPARTMENT_SECTION = {
+  base: "#8F8A7E",
+  soft: "#EFEDE6",
+  deep: "#3F423E",
+};
+
+type OkrSection =
+  | {
+      kind: "company";
+      key: string;
+      company: CompanyObjective;
+      title: string;
+      objectives: Objective[];
+    }
+  | {
+      kind: "department";
+      key: string;
+      department: Department;
+      title: string;
+      objectives: Objective[];
+    };
 
 export function OkrView() {
   const storedDoc = usePlan((state) => state.doc);
@@ -66,6 +92,8 @@ export function OkrView() {
   const setView = usePlan((state) => state.setView);
 
   const [closedCompanies, setClosedCompanies] = useState<string[]>([]);
+  const [closedDepartments, setClosedDepartments] = useState<string[]>([]);
+  const [groupBy, setGroupBy] = useState<Grouping>("company");
   const [openObjectives, setOpenObjectives] = useState<string[]>([]);
   const [closedKrs, setClosedKrs] = useState<string[]>([]);
   const [query, setQuery] = useState("");
@@ -96,6 +124,46 @@ export function OkrView() {
     hideEmpty: Boolean(activeDepartment),
     keep: department?.companyIds,
   });
+  const sections: OkrSection[] = (() => {
+    if (groupBy === "company") {
+      return groups.map(({ company, objectives }) => ({
+        kind: "company" as const,
+        key: company.id,
+        company,
+        title: company.title,
+        objectives,
+      }));
+    }
+
+    const departments = doc.departments ?? [];
+    const list: OkrSection[] = departments
+      .map((dept) => ({
+        kind: "department" as const,
+        key: dept.id,
+        department: dept,
+        title: dept.name,
+        objectives: doc.objectives.filter(
+          (objective) => objective.departmentId === dept.id,
+        ),
+      }))
+      .filter((section) => section.objectives.length > 0);
+
+    const unassigned = doc.objectives.filter(
+      (objective) =>
+        !objective.departmentId ||
+        !departments.some((dept) => dept.id === objective.departmentId),
+    );
+    if (unassigned.length > 0) {
+      list.push({
+        kind: "department",
+        key: "dept-unassigned",
+        department: { id: "dept-unassigned", name: "Unassigned" },
+        title: "Unassigned",
+        objectives: unassigned,
+      });
+    }
+    return list;
+  })();
   const isAdmin = role?.kind === "admin";
   const isCeo = role?.kind === "ceo";
   const canManageCompany = isAdmin || isCeo;
@@ -125,9 +193,9 @@ export function OkrView() {
         ? action.status !== "implemented"
         : action.status === "implemented";
 
-  const hasVisible = groups.some(
-    ({ company, objectives }) =>
-      textOk(company.title) ||
+  const hasVisible = sections.some(
+    ({ title, objectives }) =>
+      textOk(title) ||
       objectives.some(
         (objective) =>
           textOk(objective.title) ||
@@ -148,6 +216,21 @@ export function OkrView() {
         quarter: 0,
         companyId,
         departmentId: activeDepartment ?? undefined,
+        keyResults: [],
+      });
+    });
+    setObjectiveEditor(id);
+  };
+
+  const addDepartmentObjective = (departmentId: string) => {
+    const id = crypto.randomUUID();
+    update((draft) => {
+      draft.objectives.push({
+        id,
+        title: "",
+        color: "slate",
+        quarter: 0,
+        departmentId,
         keyResults: [],
       });
     });
@@ -291,6 +374,29 @@ export function OkrView() {
                 </button>
               ) : null}
             </label>
+            <button
+              type="button"
+              onClick={() =>
+                setGroupBy(groupBy === "company" ? "department" : "company")
+              }
+              title={
+                groupBy === "company"
+                  ? "Grouped by company objective — switch to department"
+                  : "Grouped by department — switch to company objective"
+              }
+              aria-label={
+                groupBy === "company"
+                  ? "Switch to grouping by department"
+                  : "Switch to grouping by company objective"
+              }
+              className="ml-1 flex size-9 shrink-0 items-center justify-center rounded-[2px] border border-rule bg-sheet text-muted hover:text-ink"
+            >
+              {groupBy === "company" ? (
+                <Building2 size={15} />
+              ) : (
+                <Users size={15} />
+              )}
+            </button>
             <div className="flex h-9 shrink-0 rounded-[2px] border border-rule bg-sheet p-[2px]">
               {(
                 [
@@ -320,6 +426,7 @@ export function OkrView() {
                   setOpenObjectives(doc.objectives.map((objective) => objective.id));
                   setClosedKrs([]);
                   setClosedCompanies([]);
+                  setClosedDepartments([]);
                 }
                 setShowComments(!showComments);
               }}
@@ -358,15 +465,21 @@ export function OkrView() {
           </div>
         </div>
 
-        {groups.length === 0 || (searching && !hasVisible) ? (
+        {sections.length === 0 || (searching && !hasVisible) ? (
           <p className="py-12 text-center text-[13px] text-muted">Nothing matches.</p>
         ) : null}
 
-        {groups.map(({ company, objectives }) => {
-          const palette = COMPANY_COLORS[company.color];
-          const editableCompany = company.id !== "unassigned" && canManageCompany;
-          const companyText = textOk(company.title);
-          const companyObjectives = objectives
+        {sections.map((section) => {
+          const company = section.kind === "company" ? section.company : null;
+          const dept = section.kind === "department" ? section.department : null;
+          const palette = company
+            ? COMPANY_COLORS[company.color]
+            : DEPARTMENT_SECTION;
+          const editableCompany = Boolean(
+            company && company.id !== "unassigned" && canManageCompany,
+          );
+          const sectionText = textOk(section.title);
+          const sectionObjectives = section.objectives
             .map((objective) => {
               const objectiveText = textOk(objective.title);
               const krRows = objective.keyResults
@@ -381,47 +494,69 @@ export function OkrView() {
               return { objective, krRows, visible: objectiveText || krRows.length > 0 };
             })
             .filter((row) => !searching || row.visible);
-          const companyVisible =
-            !searching || companyText || companyObjectives.length > 0;
-          if (!companyVisible) return null;
-          const companyOpen = searching ? true : !closedCompanies.includes(company.id);
+          const sectionVisible =
+            !searching || sectionText || sectionObjectives.length > 0;
+          if (!sectionVisible) return null;
+          const sectionId = company?.id ?? dept?.id ?? section.key;
+          const sectionOpen = searching
+            ? true
+            : company
+              ? !closedCompanies.includes(company.id)
+              : !closedDepartments.includes(dept?.id ?? "");
+          const countLabel = company
+            ? `${section.objectives.length} department ${
+                section.objectives.length === 1 ? "objective" : "objectives"
+              }`
+            : `${section.objectives.length} ${
+                section.objectives.length === 1 ? "objective" : "objectives"
+              }${dept?.owner ? ` · ${dept.owner}` : ""}`;
           return (
             <section
-              key={company.id}
+              key={section.key}
               className="mt-7 border-l-[6px]"
               style={{ borderColor: palette.base }}
             >
               <div className="flex items-center" style={{ backgroundColor: palette.soft }}>
                 <button
                   type="button"
-                  aria-expanded={companyOpen}
-                  onClick={() => toggleIn(setClosedCompanies, company.id)}
+                  aria-expanded={sectionOpen}
+                  onClick={() =>
+                    toggleIn(
+                      company ? setClosedCompanies : setClosedDepartments,
+                      sectionId,
+                    )
+                  }
                   className="flex min-w-0 flex-1 items-center gap-2 px-4 py-2.5 text-left"
                 >
                   <span className="shrink-0" style={{ color: palette.deep }}>
-                    {companyOpen ? <ChevronDown size={18} /> : <ChevronRight size={18} />}
+                    {sectionOpen ? <ChevronDown size={18} /> : <ChevronRight size={18} />}
                   </span>
                   <span
                     className="font-mono text-[9.5px] font-medium uppercase tracking-[0.04em]"
                     style={{ color: palette.deep }}
                   >
-                    company objective
+                    {company ? "company objective" : "department"}
                   </span>
                   <h2
                     className="min-w-0 break-words text-[20px] font-semibold tracking-[-0.02em]"
                     style={{ color: palette.deep }}
                   >
                     <Highlight
-                      text={company.title || "Untitled company objective"}
+                      text={
+                        section.title ||
+                        (company ? "Untitled company objective" : "Untitled department")
+                      }
                       needle={needle}
                     />
                   </h2>
-                  <span className="ml-auto shrink-0 font-mono text-[10.5px] text-muted">
-                    {objectives.length} department{" "}
-                    {objectives.length === 1 ? "objective" : "objectives"}
+                  <span
+                    className="ml-auto shrink-0 font-mono text-[10.5px]"
+                    style={{ color: palette.deep }}
+                  >
+                    {countLabel}
                   </span>
                 </button>
-                {editableCompany ? (
+                {company && editableCompany ? (
                   <Kebab
                     id={`company:${company.id}`}
                     menu={menu}
@@ -438,7 +573,7 @@ export function OkrView() {
                 ) : null}
               </div>
 
-              {companyOpen ? (
+              {sectionOpen ? (
                 <div>
                   {showComments ? (
                     <div className="grid grid-cols-[minmax(0,1fr)_150px_minmax(0,1fr)] border-t border-rule/40 bg-paper/70">
@@ -454,10 +589,13 @@ export function OkrView() {
                       </div>
                     </div>
                   ) : null}
-                  {companyObjectives.map(({ objective, krRows }) => {
+                  {sectionObjectives.map(({ objective, krRows }) => {
                     const teamOpen = searching ? true : openObjectives.includes(objective.id);
                     const progress = objectiveProgress(objective);
                     const editable = canEditDepartment(role, objective.departmentId);
+                    const objectiveCompany = (doc.companyObjectives ?? []).find(
+                      (entry) => entry.id === objective.companyId,
+                    );
                     return (
                       <div key={objective.id}>
                         <div
@@ -480,9 +618,19 @@ export function OkrView() {
                             <span className="min-w-0 flex-1">
                               <span className="block font-mono text-[9.5px] uppercase tracking-[0.04em] text-muted">
                                 department objective
-                                {!activeDepartment && departmentOf(doc, objective)
+                                {company && !activeDepartment && departmentOf(doc, objective)
                                   ? ` · ${departmentOf(doc, objective)?.name}`
                                   : ""}
+                                {!company && objectiveCompany ? (
+                                  <span
+                                    style={{
+                                      color: COMPANY_COLORS[objectiveCompany.color].deep,
+                                    }}
+                                  >
+                                    {" · "}
+                                    {objectiveCompany.title}
+                                  </span>
+                                ) : null}
                               </span>
                               <span className="mt-0.5 block break-words text-[19px] font-semibold leading-tight tracking-[-0.02em]">
                                 <Highlight
@@ -806,10 +954,24 @@ export function OkrView() {
                     );
                   })}
 
-                  {canAdd && !searching && !showComments ? (
+                  {company && canAdd && !searching && !showComments ? (
                     <button
                       type="button"
                       onClick={() => addObjective(company.id)}
+                      className="flex w-full items-center gap-1.5 border-t border-dashed border-rule px-4 py-2.5 text-[12px] text-muted hover:text-ink"
+                    >
+                      <Plus size={12} /> Add department objective
+                    </button>
+                  ) : null}
+                  {!company &&
+                  dept &&
+                  !activeDepartment &&
+                  canManageCompany &&
+                  !searching &&
+                  !showComments ? (
+                    <button
+                      type="button"
+                      onClick={() => addDepartmentObjective(dept.id)}
                       className="flex w-full items-center gap-1.5 border-t border-dashed border-rule px-4 py-2.5 text-[12px] text-muted hover:text-ink"
                     >
                       <Plus size={12} /> Add department objective
