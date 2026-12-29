@@ -182,10 +182,6 @@ export function CompanyObjectivesPage({ onClose }: { onClose?: () => void }) {
                   ).length;
                   const palette = COMPANY_COLORS[company.color];
                   const keyResults = company.keyResults ?? [];
-                  const showDescription =
-                    canEdit ||
-                    Boolean(company.description?.trim()) ||
-                    keyResults.some((kr) => Boolean(kr.description?.trim()));
                   return (
                     <section
                       key={company.id}
@@ -238,13 +234,7 @@ export function CompanyObjectivesPage({ onClose }: { onClose?: () => void }) {
                         ) : null}
                       </div>
 
-                      <div
-                        className={clsx(
-                          "grid border-t border-rule/60",
-                          showDescription &&
-                            "md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]",
-                        )}
-                      >
+                      <div className="grid border-t border-rule/60 md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
                         <div className="px-4 py-3">
                           <p className="font-mono text-[9px] uppercase tracking-[0.04em] text-muted">
                             key results
@@ -362,38 +352,36 @@ export function CompanyObjectivesPage({ onClose }: { onClose?: () => void }) {
                           ) : null}
                         </div>
 
-                        {showDescription ? (
-                          <div className="border-t border-rule/60 px-4 py-3 md:border-l md:border-t-0">
-                            <p className="font-mono text-[9px] uppercase tracking-[0.04em] text-muted">
-                              description
+                        <div className="border-t border-rule/60 px-4 py-3 md:border-l md:border-t-0">
+                          <p className="font-mono text-[9px] uppercase tracking-[0.04em] text-muted">
+                            description
+                          </p>
+                          {canEdit ? (
+                            <textarea
+                              rows={6}
+                              value={company.description ?? ""}
+                              aria-label={`Description for ${company.title}`}
+                              placeholder="Why this matters, how it connects to the strategy, or what good looks like."
+                              onChange={(event) =>
+                                update((draft) => {
+                                  const item = (draft.companyObjectives ?? []).find(
+                                    (entry) => entry.id === company.id,
+                                  );
+                                  if (item) item.description = event.target.value;
+                                })
+                              }
+                              className="mt-1 w-full resize-y border border-rule bg-sheet px-2.5 py-2 text-[12.5px] leading-relaxed text-ink placeholder:text-muted/40 focus:border-ink/40 focus:outline-none"
+                            />
+                          ) : company.description ? (
+                            <p className="mt-1 whitespace-pre-wrap text-[12.5px] leading-relaxed text-muted">
+                              {company.description}
                             </p>
-                            {canEdit ? (
-                              <textarea
-                                rows={6}
-                                value={company.description ?? ""}
-                                aria-label={`Description for ${company.title}`}
-                                placeholder="Why this matters, how it connects to the strategy, or what good looks like."
-                                onChange={(event) =>
-                                  update((draft) => {
-                                    const item = (draft.companyObjectives ?? []).find(
-                                      (entry) => entry.id === company.id,
-                                    );
-                                    if (item) item.description = event.target.value;
-                                  })
-                                }
-                                className="mt-1 w-full resize-y border border-rule bg-sheet px-2.5 py-2 text-[12.5px] leading-relaxed text-ink placeholder:text-muted/40 focus:border-ink/40 focus:outline-none"
-                              />
-                            ) : company.description ? (
-                              <p className="mt-1 whitespace-pre-wrap text-[12.5px] leading-relaxed text-muted">
-                                {company.description}
-                              </p>
-                            ) : (
-                              <p className="mt-1 text-[12px] text-muted/50">
-                                No description yet.
-                              </p>
-                            )}
-                          </div>
-                        ) : null}
+                          ) : (
+                            <p className="mt-1 text-[12px] text-muted/50">
+                              No description yet.
+                            </p>
+                          )}
+                        </div>
                       </div>
                     </section>
                   );
