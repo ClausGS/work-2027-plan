@@ -1829,8 +1829,8 @@ export function MobilePlanner({ onAdd }: { onAdd: (kind: AddKind) => void }) {
         style={{ paddingTop: "env(safe-area-inset-top)" }}
       >
         <div className="flex h-14 min-w-0 items-center gap-2 px-4">
-          <div className="flex h-7 shrink-0 items-center justify-center rounded-[2px] bg-ink px-1.5 font-mono text-[11px] font-semibold tracking-[0.08em] text-sheet">
-            OKR
+          <div className="flex h-7 shrink-0 items-center justify-center rounded-[2px] bg-ink px-2 font-mono text-[9.5px] font-semibold tracking-[0.07em] text-sheet">
+            SBN OKR
           </div>
           <div className="flex min-w-0 flex-1 items-center gap-1.5">
             <YearSwitcher />

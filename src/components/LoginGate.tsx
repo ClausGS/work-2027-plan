@@ -34,8 +34,8 @@ export function LoginGate({
 
       <div className="relative w-full max-w-[420px]">
         <div className="mb-8 flex items-center gap-2.5">
-          <div className="flex h-7 items-center justify-center rounded-[2px] bg-ink px-1.5 font-mono text-[10px] font-semibold tracking-[0.08em] text-sheet">
-            OKR
+          <div className="flex h-7 items-center justify-center rounded-[2px] bg-ink px-2 font-mono text-[9.5px] font-semibold tracking-[0.07em] text-sheet">
+            SBN OKR
           </div>
           <span className="font-mono text-[11px] tracking-[0.02em] text-muted">
             2027 · private

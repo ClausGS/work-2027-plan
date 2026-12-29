@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Check, EllipsisVertical, Lock, Plus, Trash2, X } from "lucide-react";
+import { Check, EllipsisVertical, Lock, LogOut, Plus, Trash2, X } from "lucide-react";
 import clsx from "clsx";
 import { PASS_KEY, usePlan } from "@/lib/store";
 import { canEditDepartment, getDepartments } from "@/lib/departments";
@@ -367,9 +367,15 @@ export function DepartmentSwitcher({
                 window.localStorage.removeItem(PASS_KEY);
                 window.location.reload();
               }}
-              className="flex w-full items-center gap-2 border-t border-rule px-2 py-3 text-left text-[12.5px] text-muted hover:text-ink"
+              className="flex w-full items-center gap-2 border-t border-rule px-2 py-3 text-left text-muted hover:text-ink"
             >
-              <Lock size={13} /> Lock this device
+              <LogOut size={13} className="shrink-0" />
+              <span>
+                <span className="block text-[12.5px]">Sign out</span>
+                <span className="block text-[10.5px] text-muted">
+                  Clears the passcode from this device
+                </span>
+              </span>
             </button>
           </div>
         </div>

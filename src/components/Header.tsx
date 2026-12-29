@@ -69,8 +69,8 @@ export function Header() {
 
   return (
     <header className="flex h-14 shrink-0 items-center gap-2 border-b border-rule bg-sheet px-2.5 md:px-4">
-      <div className="flex h-7 items-center justify-center rounded-[2px] bg-ink px-1.5 font-mono text-[10px] font-semibold tracking-[0.08em] text-sheet">
-        OKR
+      <div className="flex h-7 items-center justify-center rounded-[2px] bg-ink px-2 font-mono text-[9.5px] font-semibold tracking-[0.07em] text-sheet">
+        SBN OKR
       </div>
 
       <div className="hidden min-w-0 items-center gap-1.5 sm:flex">
