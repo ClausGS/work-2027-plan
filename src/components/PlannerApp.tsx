@@ -80,6 +80,14 @@ export function PlannerApp() {
       store.setDoc(result.doc);
       store.setServerUpdatedAt(result.doc.updatedAt);
       window.localStorage.setItem(DOC_KEY, JSON.stringify(result.doc));
+
+      // A department login always starts on its own department.
+      if (result.role?.kind === "department") {
+        store.setActiveDepartment(result.role.departmentId);
+      }
+      if (result.role?.kind === "ceo") {
+        store.setActiveDepartment(null);
+      }
     } else {
       store.setServerUpdatedAt(null);
       store.setDirty(true);

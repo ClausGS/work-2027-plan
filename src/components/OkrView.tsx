@@ -297,7 +297,14 @@ export function OkrView() {
 
             <button
               type="button"
-              onClick={() => setShowComments((value) => !value)}
+              onClick={() => {
+                if (!showComments) {
+                  setOpenObjectives(doc.objectives.map((objective) => objective.id));
+                  setClosedKrs([]);
+                  setClosedCompanies([]);
+                }
+                setShowComments(!showComments);
+              }}
               aria-pressed={showComments}
               className={clsx(
                 "h-9 shrink-0 rounded-[2px] border px-3 text-[12px]",
@@ -357,8 +364,7 @@ export function OkrView() {
           const companyVisible =
             !searching || companyText || companyObjectives.length > 0;
           if (!companyVisible) return null;
-          const companyOpen =
-            searching || showComments ? true : !closedCompanies.includes(company.id);
+          const companyOpen = searching ? true : !closedCompanies.includes(company.id);
           return (
             <section
               key={company.id}
@@ -428,10 +434,7 @@ export function OkrView() {
                     </div>
                   ) : null}
                   {companyObjectives.map(({ objective, krRows }) => {
-                    const teamOpen =
-                      showComments || searching
-                        ? true
-                        : openObjectives.includes(objective.id);
+                    const teamOpen = searching ? true : openObjectives.includes(objective.id);
                     const progress = objectiveProgress(objective);
                     const editable = canEditDepartment(role, objective.departmentId);
                     return (
@@ -509,10 +512,7 @@ export function OkrView() {
 
                         {teamOpen
                           ? krRows.map(({ kr, actions }) => {
-                              const krOpen =
-                                showComments || searching
-                                  ? true
-                                  : !closedKrs.includes(kr.id);
+                              const krOpen = searching ? true : !closedKrs.includes(kr.id);
                               const counts = krCounts(kr);
                               return (
                                 <div key={kr.id}>
