@@ -77,7 +77,7 @@ export function Assistant({
   const [error, setError] = useState<string | null>(null);
   const [listening, setListening] = useState(false);
   const [transcribing, setTranscribing] = useState(false);
-  const [secondsLeft, setSecondsLeft] = useState(60);
+  const [secondsLeft, setSecondsLeft] = useState(300);
   const [quarter, setQuarter] = useState("1");
   const scrollRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -242,7 +242,7 @@ export function Assistant({
       window.clearInterval(countdownRef.current);
       countdownRef.current = null;
     }
-    setSecondsLeft(60);
+    setSecondsLeft(300);
   };
 
   const transcribeBlob = async (blob: Blob) => {
@@ -307,7 +307,9 @@ export function Assistant({
 
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const recorder = new MediaRecorder(stream);
+      const recorder = new MediaRecorder(stream, {
+        audioBitsPerSecond: 32_000,
+      });
       chunksRef.current = [];
       recorder.ondataavailable = (event) => {
         if (event.data.size) chunksRef.current.push(event.data);
@@ -323,15 +325,15 @@ export function Assistant({
       recorderRef.current = recorder;
       setError(null);
       setListening(true);
-      setSecondsLeft(60);
+      setSecondsLeft(300);
 
-      let remaining = 60;
+      let remaining = 300;
       countdownRef.current = window.setInterval(() => {
         remaining -= 1;
         setSecondsLeft(Math.max(remaining, 0));
         if (remaining <= 0) stopRecording();
       }, 1000);
-      timerRef.current = window.setTimeout(() => stopRecording(), 60_000);
+      timerRef.current = window.setTimeout(() => stopRecording(), 300_000);
     } catch {
       setError("Microphone permission denied. Allow the microphone for this site.");
     }
@@ -562,12 +564,13 @@ export function Assistant({
               <div className="mt-2">
                 <div className="flex items-center gap-2 font-mono text-[11.5px] font-semibold text-accent">
                   <span className="inline-block size-2 animate-pulse rounded-full bg-accent" />
-                  Recording — {secondsLeft}s left
+                  Recording — {Math.floor(secondsLeft / 60)}:
+                  {String(secondsLeft % 60).padStart(2, "0")} left
                 </div>
                 <div className="mt-1 h-[3px] w-full bg-rule">
                   <div
                     className="h-full bg-accent transition-[width] duration-1000 ease-linear"
-                    style={{ width: `${(secondsLeft / 60) * 100}%` }}
+                    style={{ width: `${(secondsLeft / 300) * 100}%` }}
                   />
                 </div>
                 <p className="mt-1 font-mono text-[10px] text-muted">

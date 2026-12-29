@@ -4,7 +4,9 @@ function json(data: unknown, status = 200) {
   return Response.json(data, { status, headers: { "cache-control": "no-store" } });
 }
 
-const MODEL = process.env.TRANSCRIBE_MODEL ?? "openai/whisper-large-v3";
+export const maxDuration = 300;
+
+const MODEL = process.env.TRANSCRIBE_MODEL ?? "openai/whisper-large-v3-turbo";
 const FORMATS = new Set(["wav", "mp3", "flac", "m4a", "ogg", "webm", "aac"]);
 
 export async function POST(request: Request) {
@@ -35,8 +37,8 @@ export async function POST(request: Request) {
   if (!audio) return json({ error: "missing audio" }, 400);
   if (!FORMATS.has(format)) return json({ error: "unsupported format" }, 400);
 
-  // ~10 MB of base64 is roughly a minute of speech; the upstream times out at 60s.
-  if (audio.length > 14_000_000) return json({ error: "audio too long" }, 413);
+  // Vercel caps a request body at 4.5 MB, so stay under that once base64 is added.
+  if (audio.length > 4_000_000) return json({ error: "audio too long" }, 413);
 
   try {
     const response = await fetch("https://openrouter.ai/api/v1/audio/transcriptions", {
