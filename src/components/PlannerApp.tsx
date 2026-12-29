@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Loader2, TriangleAlert } from "lucide-react";
 import { usePlan, DOC_KEY, PASS_KEY } from "@/lib/store";
 import { fetchRemote, pushRemote } from "@/lib/sync";
@@ -40,6 +40,7 @@ export function PlannerApp() {
 
   const [addKind, setAddKind] = useState<AddKind | null>(null);
   const [retry, setRetry] = useState(0);
+  const saveInFlight = useRef(false);
   const isMobile = useMediaQuery("(max-width: 1023px)");
 
   const unlock = useCallback(async (pass: string) => {
@@ -131,24 +132,38 @@ export function PlannerApp() {
     if (!hydrated || auth !== "open" || !passcode || !dirty) return;
 
     const timer = window.setTimeout(async () => {
+      if (saveInFlight.current) return;
       const state = usePlan.getState();
       if (!state.dirty) return;
+      saveInFlight.current = true;
+      let saved = false;
       const sent = state.doc.updatedAt;
       state.setSync("saving");
-      const result = await pushRemote(passcode, state.doc);
+      try {
+        const result = await pushRemote(passcode, state.doc);
 
-      if (result.status === "ok") {
-        state.setServerUpdatedAt(result.updatedAt);
-        if (usePlan.getState().doc.updatedAt === sent) {
-          state.setDirty(false);
-          state.setSync("saved");
+        if (result.status === "ok") {
+          saved = true;
+          state.setServerUpdatedAt(result.updatedAt);
+          if (usePlan.getState().doc.updatedAt === sent) {
+            state.setDirty(false);
+            state.setSync("saved");
+          }
+        } else if (result.status === "unauthorised") {
+          window.localStorage.removeItem(PASS_KEY);
+          state.setPasscode(null);
+          state.setAuth("locked");
+        } else {
+          state.setSync("error");
         }
-      } else if (result.status === "unauthorised") {
-        window.localStorage.removeItem(PASS_KEY);
-        state.setPasscode(null);
-        state.setAuth("locked");
-      } else {
-        state.setSync("error");
+      } finally {
+        saveInFlight.current = false;
+        // Edits made while the request was in flight are still unsaved.
+        // Re-run the effect so they are written after this response, never
+        // concurrently with it (concurrent writes can land out of order).
+        if (saved && usePlan.getState().dirty) {
+          setRetry((value) => value + 1);
+        }
       }
     }, 500);
 
