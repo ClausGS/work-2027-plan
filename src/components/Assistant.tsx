@@ -93,7 +93,19 @@ export function Assistant({
     setBusy(true);
     setInput("");
     setOptions([]);
-    const next = [...messages, { role: "user" as const, content: clean }];
+    // A pending proposal belongs to the previous turn. Sending a new message
+    // discards anything not yet applied, so old cards never pile up.
+    setProposals((items) => items.filter((item) => applied.includes(item.id)));
+    // Drop the canned "I have prepared…" lines from history; they make the
+    // model repeat the same proposal on the next turn.
+    const history = messages.filter(
+      (message) =>
+        !(
+          message.role === "assistant" &&
+          message.content.startsWith("I have prepared")
+        ),
+    );
+    const next = [...history, { role: "user" as const, content: clean }];
     setMessages(next);
 
     try {
