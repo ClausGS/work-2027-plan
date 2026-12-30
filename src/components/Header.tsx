@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { Building2, Loader2, Settings } from "lucide-react";
+import { Building2, ChevronDown, Loader2, LogOut, Settings } from "lucide-react";
 import clsx from "clsx";
-import { usePlan } from "@/lib/store";
+import { PASS_KEY, usePlan } from "@/lib/store";
 import type { View } from "@/lib/types";
 import { IconButton } from "./ui";
 import { DepartmentSwitcher } from "./Departments";
@@ -28,6 +28,7 @@ function SyncBadge() {
   const updatedAt = usePlan((state) => state.doc.updatedAt);
   const role = usePlan((state) => state.role);
   const doc = usePlan((state) => state.doc);
+  const [menuOpen, setMenuOpen] = useState(false);
 
   const time = new Date(updatedAt).toLocaleTimeString([], {
     hour: "2-digit",
@@ -50,20 +51,61 @@ function SyncBadge() {
         : "";
 
   return (
-    <span
-      className="hidden items-center gap-1.5 font-mono text-[10.5px] text-muted md:inline-flex"
-      title={`Signed in as ${identity} · ${config.label}`}
-    >
-      {sync === "saving" ? (
-        <Loader2 size={11} className="animate-spin" />
-      ) : (
-        <span
-          className="inline-block size-[6px] rounded-full"
-          style={{ backgroundColor: config.color }}
-        />
-      )}
-      <span className="text-ink/80">{identity}</span>
-    </span>
+    <div className="relative hidden md:block">
+      <button
+        type="button"
+        aria-label="Account menu"
+        aria-haspopup="menu"
+        aria-expanded={menuOpen}
+        onClick={() => setMenuOpen((value) => !value)}
+        className="flex items-center gap-1.5 font-mono text-[10.5px] text-muted hover:text-ink"
+        title={`Signed in as ${identity} · ${config.label}`}
+      >
+        {sync === "saving" ? (
+          <Loader2 size={11} className="animate-spin" />
+        ) : (
+          <span
+            className="inline-block size-[6px] rounded-full"
+            style={{ backgroundColor: config.color }}
+          />
+        )}
+        <span className="text-ink/80">{identity}</span>
+        <ChevronDown size={11} className="text-muted" />
+      </button>
+
+      {menuOpen ? (
+        <>
+          <div
+            className="fixed inset-0 z-40"
+            onClick={() => setMenuOpen(false)}
+          />
+          <div className="absolute right-0 top-full z-50 mt-2 w-[240px] border border-rule bg-sheet py-1 shadow-[0_12px_40px_rgba(21,24,26,0.16)]">
+            <div className="px-3 py-2">
+              <p className="font-mono text-[9px] uppercase tracking-[0.04em] text-muted">
+                signed in as
+              </p>
+              <p className="mt-0.5 text-[13px] font-medium">{identity}</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                window.localStorage.removeItem(PASS_KEY);
+                window.location.reload();
+              }}
+              className="flex w-full items-start gap-2.5 border-t border-rule px-3 py-2 text-left hover:bg-paper"
+            >
+              <LogOut size={14} className="mt-0.5 shrink-0 text-muted" />
+              <span>
+                <span className="block text-[12.5px] font-medium">Sign out</span>
+                <span className="block text-[11px] text-muted">
+                  Clears the passcode from this device
+                </span>
+              </span>
+            </button>
+          </div>
+        </>
+      ) : null}
+    </div>
   );
 }
 

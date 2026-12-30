@@ -10,6 +10,7 @@ import {
   Diamond,
   EllipsisVertical,
   ListTree,
+  LogOut,
   Pencil,
   Plus,
   Search,
@@ -17,7 +18,7 @@ import {
   X,
 } from "lucide-react";
 import clsx from "clsx";
-import { usePlan } from "@/lib/store";
+import { PASS_KEY, usePlan } from "@/lib/store";
 import {
   COMPANY_COLORS,
   COMPANY_COLOR_ORDER,
@@ -89,6 +90,7 @@ function MobileSync() {
   const sync = usePlan((state) => state.sync);
   const role = usePlan((state) => state.role);
   const doc = usePlan((state) => state.doc);
+  const [menuOpen, setMenuOpen] = useState(false);
   const identity =
     role?.kind === "admin"
       ? "Admin"
@@ -106,10 +108,56 @@ function MobileSync() {
     sync === "saving" ? "#A07329" : sync === "error" ? "#B0422A" : sync === "local" ? "#8A8F88" : "#5B7355";
 
   return (
-    <span className="flex items-center gap-1.5 font-mono text-[12.5px] text-muted">
-      <span className="inline-block size-[5px] rounded-full" style={{ backgroundColor: color }} />
-      {label}
-    </span>
+    <div className="relative flex items-center">
+      <button
+        type="button"
+        aria-label="Account menu"
+        aria-haspopup="menu"
+        aria-expanded={menuOpen}
+        onClick={() => setMenuOpen((value) => !value)}
+        className="flex items-center gap-1.5 font-mono text-[12.5px] text-muted active:text-ink"
+      >
+        <span
+          className="inline-block size-[5px] rounded-full"
+          style={{ backgroundColor: color }}
+        />
+        <span className="max-w-[110px] truncate">{label}</span>
+        <ChevronDown size={11} className="text-muted" />
+      </button>
+
+      {menuOpen ? (
+        <>
+          <div
+            className="fixed inset-0 z-40"
+            onClick={() => setMenuOpen(false)}
+          />
+          <div className="absolute right-0 top-full z-50 mt-2 w-[232px] border border-rule bg-sheet py-1 shadow-[0_12px_40px_rgba(21,24,26,0.2)]">
+            <div className="px-3 py-2">
+              <p className="font-mono text-[9px] uppercase tracking-[0.04em] text-muted">
+                signed in as
+              </p>
+              <p className="mt-0.5 text-[13px] font-medium">{identity}</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                window.localStorage.removeItem(PASS_KEY);
+                window.location.reload();
+              }}
+              className="flex w-full items-start gap-2.5 border-t border-rule px-3 py-2.5 text-left active:bg-paper"
+            >
+              <LogOut size={14} className="mt-0.5 shrink-0 text-muted" />
+              <span>
+                <span className="block text-[12.5px] font-medium">Sign out</span>
+                <span className="block text-[11px] text-muted">
+                  Clears the passcode from this device
+                </span>
+              </span>
+            </button>
+          </div>
+        </>
+      ) : null}
+    </div>
   );
 }
 
