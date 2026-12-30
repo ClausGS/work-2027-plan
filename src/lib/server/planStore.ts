@@ -84,11 +84,14 @@ export function withinScope(
   next: PlanDoc,
   role: Role,
 ): boolean {
-  // The CEO owns the company objectives; admins own the department list.
+  // The CEO owns the company objectives and the year statement; admins own
+  // the department list but must not change either.
   if (role.kind === "admin") {
     return (
       JSON.stringify(current.companyObjectives ?? []) ===
-      JSON.stringify(next.companyObjectives ?? [])
+        JSON.stringify(next.companyObjectives ?? []) &&
+      JSON.stringify(current.companyStatement ?? "") ===
+        JSON.stringify(next.companyStatement ?? "")
     );
   }
   if (role.kind === "ceo") {
@@ -104,6 +107,7 @@ export function withinScope(
     "year",
     "title",
     "companyObjectives",
+    "companyStatement",
     "milestones",
     "fixed",
     "settings",

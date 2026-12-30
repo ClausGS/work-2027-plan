@@ -128,6 +128,8 @@ export interface PlanDoc {
   title: string;
   updatedAt: string;
   companyObjectives?: CompanyObjective[];
+  /** The CEO's overall statement for this OKR year. */
+  companyStatement?: string;
   departments?: Department[];
   objectives: Objective[];
   bau: Action[];

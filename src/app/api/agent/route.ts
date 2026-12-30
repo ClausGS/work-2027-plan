@@ -67,6 +67,7 @@ function canWrite(role: Role, objective?: { departmentId?: string }) {
 function compact(doc: PlanDoc, departmentId?: string) {
   return {
     year: doc.year,
+    statement: doc.companyStatement ?? null,
     companyObjectives: (doc.companyObjectives ?? []).map((company) => ({
       id: company.id,
       title: company.title,

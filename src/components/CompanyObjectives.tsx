@@ -137,6 +137,8 @@ function CompanyForm({
 export function CompanyObjectivesPage({ onClose }: { onClose?: () => void }) {
   const companies = usePlan((state) => state.doc.companyObjectives ?? []);
   const objectives = usePlan((state) => state.doc.objectives);
+  const year = usePlan((state) => state.doc.year);
+  const statement = usePlan((state) => state.doc.companyStatement);
   const update = usePlan((state) => state.update);
   const role = usePlan((state) => state.role);
   const canEdit = role?.kind === "ceo";
@@ -146,15 +148,10 @@ export function CompanyObjectivesPage({ onClose }: { onClose?: () => void }) {
     <div className="h-full overflow-y-auto bg-paper">
       <div className="mx-auto max-w-[1240px] px-5 py-7 md:px-8 md:py-9">
         <div className="flex items-start gap-3 border-b border-ink/20 pb-4">
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             <h1 className="text-[24px] font-semibold leading-none tracking-[-0.03em]">
-              Company objectives
+              Company OKRs {year}
             </h1>
-            <p className="mt-2 max-w-[62ch] text-[12.5px] leading-relaxed text-muted">
-              The company-wide outcomes set by the CEO. Every department objective rolls up
-              to one of these, and each carries its own key results.
-              {canEdit ? null : " Read only — only the CEO department can change them."}
-            </p>
           </div>
           {onClose ? (
             <button
@@ -166,6 +163,41 @@ export function CompanyObjectivesPage({ onClose }: { onClose?: () => void }) {
               <X size={16} />
             </button>
           ) : null}
+        </div>
+
+        <div className="mt-4">
+          {canEdit ? (
+            <>
+              <p className="font-mono text-[9px] uppercase tracking-[0.04em] text-muted">
+                overall statement for {year}
+              </p>
+              <textarea
+                rows={3}
+                value={statement ?? ""}
+                aria-label={`Overall statement for ${year}`}
+                placeholder={`Write the overall ambition for SBN in ${year} — the few sentences that frame the year.`}
+                onChange={(event) =>
+                  update((draft) => {
+                    draft.companyStatement = event.target.value;
+                  })
+                }
+                className="mt-1 w-full resize-y border border-rule bg-sheet px-3 py-2.5 text-[13.5px] leading-relaxed text-ink placeholder:text-muted/40 focus:border-ink/40 focus:outline-none"
+              />
+            </>
+          ) : statement?.trim() ? (
+            <>
+              <p className="font-mono text-[9px] uppercase tracking-[0.04em] text-muted">
+                overall statement
+              </p>
+              <p className="mt-1 max-w-[80ch] whitespace-pre-wrap text-[13.5px] leading-relaxed text-muted">
+                {statement}
+              </p>
+            </>
+          ) : (
+            <p className="text-[12.5px] text-muted/50">
+              No overall statement for {year} yet.
+            </p>
+          )}
         </div>
 
         {editing ? (
