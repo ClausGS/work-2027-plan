@@ -28,7 +28,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { resolve } from "node:path";
 
-const BASE = process.env.PLAN_URL ?? "https://work-2027-plan.vercel.app";
+const BASE = process.env.PLAN_URL ?? "https://sbn-okr.vercel.app";
 const YEAR = process.env.PLAN_YEAR ? `?year=${process.env.PLAN_YEAR}` : "";
 const passcode = process.env.PLAN_PASSCODE ?? readEnv("PLAN_PASSCODE");
 

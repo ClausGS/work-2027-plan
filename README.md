@@ -1,9 +1,9 @@
-# Work 2027
+# SBN OKR
 
-A single-user, zoomable annual work planner. Year, quarter, month and week views;
-objectives → key results → actions; milestones and fixed dates; a capacity model.
+SBN's internal OKR planner: company objectives → department objectives → key results →
+key initiatives, with quarterly updates and an in-app assistant.
 
-Live: <https://work-2027-plan.vercel.app>
+Live: <https://sbn-okr.vercel.app>
 
 ## Deployment — the rule
 

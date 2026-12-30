@@ -2,9 +2,9 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Work 2027",
-    short_name: "Work 2027",
-    description: "The 2027 work plan: objectives, key results and actions.",
+    name: "SBN OKR",
+    short_name: "SBN OKR",
+    description: "SBN's 2027 OKR plan: objectives, key results and initiatives.",
     start_url: "/",
     display: "standalone",
     orientation: "portrait",

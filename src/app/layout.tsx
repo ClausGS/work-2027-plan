@@ -14,16 +14,17 @@ const plexMono = IBM_Plex_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Work 2027",
-  description: "A zoomable annual work plan: objectives, key results and milestones.",
-  applicationName: "Work 2027",
+  title: "SBN OKR",
+  description:
+    "SBN's annual OKR plan: company objectives, department objectives, key results and initiatives.",
+  applicationName: "SBN OKR",
   icons: {
     icon: [{ url: "/icon.svg", type: "image/svg+xml" }],
     apple: [{ url: "/apple-touch-icon.png", sizes: "180x180" }],
   },
   appleWebApp: {
     capable: true,
-    title: "Work 2027",
+    title: "SBN OKR",
     statusBarStyle: "default",
   },
 };
