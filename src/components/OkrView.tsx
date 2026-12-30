@@ -94,6 +94,8 @@ export function OkrView() {
   const [closedCompanies, setClosedCompanies] = useState<string[]>([]);
   const [closedDepartments, setClosedDepartments] = useState<string[]>([]);
   const [groupBy, setGroupBy] = useState<Grouping>("company");
+  const departmentRef = useRef(activeDepartment);
+
   const [openObjectives, setOpenObjectives] = useState<string[]>([]);
   const [closedKrs, setClosedKrs] = useState<string[]>([]);
   const [query, setQuery] = useState("");
@@ -106,6 +108,17 @@ export function OkrView() {
   const [objectiveEditor, setObjectiveEditor] = useState<string | null>(null);
   const [krEditor, setKrEditor] = useState<{ objectiveId: string; krId: string } | null>(null);
   const [companyPicker, setCompanyPicker] = useState(false);
+
+  useEffect(() => {
+    if (departmentRef.current === activeDepartment) return;
+    departmentRef.current = activeDepartment;
+    // Arriving in a department always starts with every company objective
+    // open and every department objective closed.
+    setClosedCompanies([]);
+    setClosedDepartments([]);
+    setOpenObjectives([]);
+    setClosedKrs([]);
+  }, [activeDepartment]);
 
   useEffect(() => {
     saveQuarterSelection(commentQuarters);

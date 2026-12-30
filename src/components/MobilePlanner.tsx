@@ -473,7 +473,10 @@ function TreeView({
   const today = todayIso();
   const [filter, setFilter] = useState<Filter>("all");
   const [query, setQuery] = useState("");
-  const [collapsed, setCollapsed] = useState<string[]>([]);
+  const [collapsed, setCollapsed] = useState<string[]>(() =>
+    doc.objectives.map((objective) => `team:${objective.id}`),
+  );
+  const departmentRef = useRef(activeDepartment);
   const [menu, setMenu] = useState<TreeMenuTarget | null>(null);
   const [companyPicker, setCompanyPicker] = useState(false);
   const [showUpdates, setShowUpdates] = useState(false);
@@ -483,6 +486,13 @@ function TreeView({
   useEffect(() => {
     saveQuarterSelection(updateQuarters);
   }, [updateQuarters]);
+
+  useEffect(() => {
+    if (departmentRef.current === activeDepartment) return;
+    departmentRef.current = activeDepartment;
+    // A department opens with its objectives closed and every company open.
+    setCollapsed(doc.objectives.map((objective) => `team:${objective.id}`));
+  }, [activeDepartment, doc.objectives]);
 
   const toggleUpdateQuarter = (key: QuarterKey) => {
     setUpdateQuarters((keys) => toggleQuarterSelection(keys, key));
